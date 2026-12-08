@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.14.0"
+Lib.Version = "1.15.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -304,6 +304,34 @@ end
 -- primitives
 -- ===========================================================================
 
+local palettes = {
+	Black = { Lib.Theme.Background, Lib.Theme.Surface, Lib.Theme.Surface2, Lib.Theme.Surface3, Lib.Theme.Stroke, Lib.Theme.Accent },
+	Grafito = { Color3.fromRGB(16,18,21), Color3.fromRGB(25,28,32), Color3.fromRGB(35,39,45), Color3.fromRGB(49,55,62), Color3.fromRGB(74,82,92), Color3.fromRGB(179,213,223) },
+	Ciruela = { Color3.fromRGB(19,14,21), Color3.fromRGB(30,23,33), Color3.fromRGB(42,32,46), Color3.fromRGB(59,45,65), Color3.fromRGB(82,65,88), Color3.fromRGB(227,185,212) },
+}
+local paletteKeys = { "Background", "Surface", "Surface2", "Surface3", "Stroke", "Accent" }
+local surfaces = {}
+local function bindSurface(inst, prop, key)
+	inst[prop] = Lib.Theme[key]
+	if not surfaces[inst] then
+		surfaces[inst] = {}
+		inst.Destroying:Connect(function() surfaces[inst] = nil end)
+	end
+	surfaces[inst][prop] = key
+end
+function Lib:SetTheme(name)
+	local palette = palettes[name]
+	if not palette then return false end
+	for index, key in ipairs(paletteKeys) do Lib.Theme[key] = palette[index] end
+	for inst, props in pairs(surfaces) do
+		for prop, key in pairs(props) do inst[prop] = Lib.Theme[key] end
+	end
+	self:SetAccent(palette[6])
+	self.ThemeName = name
+	return true
+end
+Lib.ThemeName = "Black"
+
 local bindAccent
 local function make(class, props)
 	local inst = Instance.new(class)
@@ -311,7 +339,11 @@ local function make(class, props)
 	if props then
 		for key, value in next, props do
 			if key ~= "Parent" then
-				inst[key] = value
+				if key == "BackgroundColor3" and type(value) == "string" then
+					bindSurface(inst, key, value)
+				else
+					inst[key] = value
+				end
 			end
 		end
 	end
@@ -507,12 +539,12 @@ end
 
 local accentTargets = {}
 
-bindAccent = function(inst, property, enabled)
+bindAccent = function(inst, property, enabled, transform)
 	if not accentTargets[inst] then
 		inst.Destroying:Connect(function() accentTargets[inst] = nil end)
 	end
-	accentTargets[inst] = { property, enabled }
-	if not enabled or enabled() then inst[property] = Lib.Theme.Accent end
+	accentTargets[inst] = { property, enabled, transform }
+	if not enabled or enabled() then inst[property] = transform and transform(Lib.Theme.Accent) or Lib.Theme.Accent end
 	return inst
 end
 
@@ -523,7 +555,7 @@ function Lib:SetAccent(color)
 		if tab and tab._iconIsImage then tab.Glyph.ImageColor3 = color end
 	end
 	for inst, target in pairs(accentTargets) do
-		if not target[2] or target[2]() then inst[target[1]] = color end
+		if not target[2] or target[2]() then inst[target[1]] = target[3] and target[3](color) or color end
 	end
 end
 
@@ -643,7 +675,7 @@ end
 local function createNotice()
 	local card = make("CanvasGroup", {
 		Parent = notifyHolder, Name = "Notice", ClipsDescendants = true, Size = UDim2.new(1, 0, 0, 0),
-		BackgroundColor3 = Lib.Theme.Surface, BorderSizePixel = 0, GroupTransparency = 1,
+		BackgroundColor3 = "Surface", BorderSizePixel = 0, GroupTransparency = 1,
 	})
 	corner(card, 12)
 	stroke(card, Lib.Theme.Stroke, 1, 0.15)
@@ -846,7 +878,7 @@ local function makeWindow(props)
 		Parent = root,
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Lib.Theme.Background,
+		BackgroundColor3 = "Background",
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		GroupTransparency = 0,
@@ -881,7 +913,7 @@ local function makeWindow(props)
 		ZIndex = 5,
 	})
 	win.Topbar = topbar
-	topbar.BackgroundColor3 = Lib.Theme.Surface2
+	bindSurface(topbar, "BackgroundColor3", "Surface2")
 	topbar.BackgroundTransparency = 0
 	topbar.BorderSizePixel = 0
 	corner(topbar, 10)
@@ -981,7 +1013,7 @@ local function makeWindow(props)
 	local searchBox = make("Frame", {
 		Parent = topbar,
 		Name = "Search",
-		BackgroundColor3 = Lib.Theme.Surface,
+		BackgroundColor3 = "Surface",
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, TOUCH and -82 or -70, 0, 23),
@@ -1120,7 +1152,7 @@ local function makeWindow(props)
 		Position = UDim2.fromOffset(16, 6), Size = UDim2.new(0.55, -20, 1, -12), ZIndex = 7,
 	})
 	local avatar = make("ImageLabel", {
-		Parent = card, Name = "Avatar", BackgroundColor3 = Lib.Theme.Surface2,
+		Parent = card, Name = "Avatar", BackgroundColor3 = "Surface2",
 		BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5),
 		Size = UDim2.fromOffset(34, 34), ZIndex = 8,
 		Image = player and player.UserId and ("rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150") or "",
@@ -1206,7 +1238,7 @@ local function makeWindow(props)
 	local gamePill = make("Frame", {
 		Parent = footer,
 		Name = "Game",
-		BackgroundColor3 = Lib.Theme.Surface2,
+		BackgroundColor3 = "Surface2",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -1662,7 +1694,7 @@ local function makeWindow(props)
 
 	-- flags ----------------------------------------------------------------
 	local results = make("Frame", {
-		Parent = body, Name = "SearchResults", BackgroundColor3 = Lib.Theme.Surface2,
+		Parent = body, Name = "SearchResults", BackgroundColor3 = "Surface2",
 		BorderSizePixel = 0, Visible = false, ClipsDescendants = true, ZIndex = 30,
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, TOUCH and -82 or -70, 0, 42),
 	})
@@ -1723,7 +1755,8 @@ local function makeWindow(props)
 			local row = textButton(results, { Name = "Suggestion", Text = "", Position = UDim2.fromOffset(4, 4 + (index-1)*height),
 				Size = UDim2.new(1,-8,0,height), BackgroundColor3 = Lib.Theme.Surface3, ZIndex = 31 })
 			corner(row, 5)
-			textLabel(row, { Text = entry.Title, Position = UDim2.fromOffset(8,0), Size = UDim2.new(0.72,-12,1,0),
+			iconImage(row, entry.Tab.Icon or "list", 14, Lib.Theme.Accent, { AnchorPoint = Vector2.new(0,0.5), Position = UDim2.new(0,9,0.5,0), ZIndex = 32 })
+			textLabel(row, { Text = entry.Title, Position = UDim2.fromOffset(30,0), Size = UDim2.new(0.72,-34,1,0),
 				TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 32 })
 			textLabel(row, { Text = entry.Tab.Name, Position = UDim2.fromScale(0.72,0), Size = UDim2.new(0.28,-8,1,0),
 				TextSize = 11, TextColor3 = Lib.Theme.SubText, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 32 })
@@ -1762,7 +1795,7 @@ local function makeWindow(props)
 			Size = UDim2.new(1, -2, 0, TOUCH and 36 or 30),
 			LayoutOrder = tab.Order,
 			Text = "",
-			BackgroundColor3 = Lib.Theme.Surface2,
+			BackgroundColor3 = "Surface2",
 			BackgroundTransparency = 1,
 			ZIndex = 6,
 		})
@@ -2198,7 +2231,7 @@ local function makeSection(tab, name, side, icon)
 	local frame = make("Frame", {
 		Parent = tab.Columns[tab.Compact and "Left" or side],
 		Name = section.Name ~= "" and section.Name or "Section",
-		BackgroundColor3 = Lib.Theme.Surface,
+		BackgroundColor3 = "Surface",
 		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, -2, 0, 0),
@@ -2347,7 +2380,7 @@ local function rowFrame(section, height, name, clickable)
 	local props = {
 		Parent = section.Body,
 		Name = name or "Row",
-		BackgroundColor3 = Lib.Theme.Surface3,
+		BackgroundColor3 = "Surface3",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, height),
@@ -2409,7 +2442,7 @@ function SectionProto:Toggle(opts)
 	local track = make("Frame", {
 		Parent = row,
 		Name = "Track",
-		BackgroundColor3 = Lib.Theme.Surface3,
+		BackgroundColor3 = "Surface3",
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
@@ -2435,13 +2468,18 @@ function SectionProto:Toggle(opts)
 	})
 	corner(knob, KNOB_S / 2)
 
+	local function knobColor(accent)
+		return accent.R * 0.299 + accent.G * 0.587 + accent.B * 0.114 > 0.55
+			and Color3.fromRGB(28,28,31) or Color3.new(1,1,1)
+	end
+	bindAccent(knob, "BackgroundColor3", function() return value end, knobColor)
 	local function render(animate)
 		local knobTarget = UDim2.new(0, value and travel or 2, 0.5, 0)
 		if animate then
 			tween(track, { BackgroundColor3 = value and Lib.Theme.Accent or Lib.Theme.Surface3 }, 0.18)
 			tween(knob, {
 				Position = knobTarget,
-				BackgroundColor3 = value and Color3.new(1, 1, 1) or Lib.Theme.SubText,
+				BackgroundColor3 = value and knobColor(Lib.Theme.Accent) or Lib.Theme.SubText,
 			}, 0.26, Enum.EasingStyle.Back)
 			knob.Size = UDim2.fromOffset(KNOB_S + 3, KNOB_S - 2)
 			task.delay(0.07, function()
@@ -2450,7 +2488,7 @@ function SectionProto:Toggle(opts)
 		else
 			track.BackgroundColor3 = value and Lib.Theme.Accent or Lib.Theme.Surface3
 			knob.Position = knobTarget
-			knob.BackgroundColor3 = value and Color3.new(1, 1, 1) or Lib.Theme.SubText
+			knob.BackgroundColor3 = value and knobColor(Lib.Theme.Accent) or Lib.Theme.SubText
 		end
 		trackStroke.Color = value and Lib.Theme.Accent or Lib.Theme.Stroke
 	end
@@ -2612,7 +2650,7 @@ function SectionProto:Slider(opts)
 	local track = make("Frame", {
 		Parent = hit,
 		Name = "Track",
-		BackgroundColor3 = Lib.Theme.Surface3,
+		BackgroundColor3 = "Surface3",
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 0, 0.5, 0),
@@ -2736,7 +2774,7 @@ function SectionProto:Input(opts)
 	local box = make("Frame", {
 		Parent = row,
 		Name = "Box",
-		BackgroundColor3 = Lib.Theme.Surface2,
+		BackgroundColor3 = "Surface2",
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(0, TOUCH and 22 or 19),
 		Size = UDim2.new(1, 0, 0, TOUCH and 30 or 26),
@@ -2862,7 +2900,7 @@ function SectionProto:Dropdown(opts)
 		Name = "Header",
 		Text = "",
 		Size = UDim2.new(1, 0, 0, headerHeight),
-		BackgroundColor3 = Lib.Theme.Surface2,
+		BackgroundColor3 = "Surface2",
 		BackgroundTransparency = 0,
 		LayoutOrder = 1,
 		ZIndex = 8,
@@ -2937,7 +2975,7 @@ function SectionProto:Dropdown(opts)
 	local panel = make("Frame", {
 		Parent = container,
 		Name = "Panel",
-		BackgroundColor3 = Lib.Theme.Surface2,
+		BackgroundColor3 = "Surface2",
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 8,
@@ -2950,7 +2988,7 @@ function SectionProto:Dropdown(opts)
 		searchBox = make("TextBox", {
 			Parent = panel,
 			Name = "Filter",
-			BackgroundColor3 = Lib.Theme.Surface3,
+			BackgroundColor3 = "Surface3",
 			BorderSizePixel = 0,
 			Font = Enum.Font.Gotham,
 			TextSize = 12,
@@ -3114,7 +3152,7 @@ function SectionProto:Dropdown(opts)
 		local check = make("Frame", {
 			Parent = item,
 			Name = "Check",
-			BackgroundColor3 = Lib.Theme.Surface3,
+			BackgroundColor3 = "Surface3",
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 4, 0.5, 0),
@@ -3275,7 +3313,7 @@ function SectionProto:Keybind(opts)
 	local keyButton = textButton(row, {
 		Name = "Key",
 		Text = "",
-		BackgroundColor3 = Lib.Theme.Surface2,
+		BackgroundColor3 = "Surface2",
 		BackgroundTransparency = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
@@ -3702,7 +3740,7 @@ function SectionProto:Colorpicker(opts)
 		local box = make("Frame", {
 			Parent = rgbRow,
 			Name = channel,
-			BackgroundColor3 = Lib.Theme.Surface2,
+			BackgroundColor3 = "Surface2",
 			BorderSizePixel = 0,
 			Position = UDim2.new((index - 1) / 3, index == 1 and 0 or 4, 0, 0),
 			Size = UDim2.new(1 / 3, index == 3 and 0 or -4, 0, 24),

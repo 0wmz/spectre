@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comunidad · Spectre</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#09090b;color:#eeeef0}
+body{min-height:95vh;display:grid;place-items:center;margin:0}
+main{width:min(26rem,84vw);padding:1.5rem;border:1px solid #35353a;background:#141416;border-radius:18px}
+h1{font-size:1.3rem;margin:0 0 1rem}label,small{color:#bebec6}
+input,button,a{box-sizing:border-box;border-radius:8px;padding:.72rem;font:inherit}
+input{width:100%;background:#080809;color:white;border:1px solid #53535b;margin:.5rem 0}
+button,a{border:0;cursor:pointer;background:#ededf0;color:#19191b;text-decoration:none}
+button.secondary{background:#303035;color:white}section{margin:1rem 0}img{width:56px;height:56px;border-radius:15px;object-fit:cover}
+nav{display:flex;gap:.5rem;flex-wrap:wrap}p{line-height:1.5}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #b7d4ef}
+</style>
+<main><h1>Comunidad de Spectre</h1>
+<form id="form"><label for="invite">Invitación de Discord</label><input id="invite" required placeholder="https://discord.gg/…" autocomplete="off"><button>Ver servidor</button></form>
+<p id="status" role="status"></p>
+<section id="card" hidden><img id="icon" alt="" hidden><h2 id="guild"></h2><p id="counts"></p>
+<nav><a id="join" target="_blank" rel="noopener noreferrer">Abrir Discord</a><button class="secondary" id="copy">Copiar enlace</button></nav></section></main>
+<script>
+const el = id => document.getElementById(id);
+let revision = 0;
+function inviteCode(value) {
+  const match = value.trim().match(/^(?:https?:\/\/)?(?:discord\.gg\/|(?:www\.)?discord\.com\/invite\/)([\w-]+)\/?(?:[?#].*)?$/i);
+  if (!match) throw Error("Ingresá una invitación de discord.gg o discord.com/invite.");
+  return match[1];
+}
+el("invite").oninput = () => { revision++; el("card").hidden = true; el("status").textContent = ""; };
+async function loadInvite(event) {
+  event?.preventDefault();
+  const request = ++revision;
+  el("card").hidden = true;
+  try {
+    const code = inviteCode(el("invite").value);
+    el("status").textContent = "Consultando Discord…";
+    const response = await fetch("https://discord.com/api/v10/invites/" + encodeURIComponent(code) + "?with_counts=true");
+    if (!response.ok) throw Error(response.status === 404 ? "La invitación venció o no existe." : "Discord no pudo responder. Intentá de nuevo.");
+    const data = await response.json();
+    if (request !== revision) return;
+    if (!data.guild) throw Error("Esta invitación no corresponde a un servidor.");
+    const server = data.guild;
+    el("guild").textContent = server.name;
+    const format = n => Number.isInteger(n) ? n.toLocaleString("es") : "Sin datos";
+    el("counts").textContent = format(data.approximate_presence_count) + " en línea · " + format(data.approximate_member_count) + " miembros (aprox.)";
+    el("icon").hidden = !server.icon;
+    if (server.icon) el("icon").src = "https://cdn.discordapp.com/icons/" + encodeURIComponent(server.id) + "/" + encodeURIComponent(server.icon) + ".png?size=128";
+    el("icon").onerror = () => { el("icon").hidden = true; };
+    el("join").href = "https://discord.gg/" + encodeURIComponent(code);
+    el("status").textContent = "";
+    el("card").hidden = false;
+  } catch (error) { if (request === revision) el("status").textContent = error.message; }
+}
+el("form").onsubmit = loadInvite;
+el("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(el("join").href); el("status").textContent = "Enlace copiado."; }
+  catch { el("invite").value = el("join").href; el("invite").select(); el("status").textContent = "Enlace seleccionado. Usá la opción Copiar de tu dispositivo."; }
+};
+const initial = new URLSearchParams(location.search).get("invite");
+if (initial) { el("invite").value = initial; loadInvite(); }
+</script></html>

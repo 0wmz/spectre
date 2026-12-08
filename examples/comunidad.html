@@ -18,7 +18,7 @@ nav{display:flex;gap:.5rem;flex-wrap:wrap}p{line-height:1.5}button:focus-visible
 <form id="form"><label for="invite">Discord invite</label><input id="invite" required placeholder="https://discord.gg/…" autocomplete="off"><button>View server</button></form>
 <p id="status" role="status"></p>
 <section id="card" hidden><img id="icon" alt="" hidden><h2 id="guild"></h2><p id="counts"></p>
-<nav><a id="join" target="_blank" rel="noopener noreferrer">Open Discord</a><button class="secondary" id="copy">Copy invite</button></nav></section></main>
+<nav><a id="join" target="_blank" rel="noopener noreferrer" aria-label="Open Spectre on Discord"><svg width="19" height="16" viewBox="0 0 24 18" aria-hidden="true"><path fill="currentColor" d="M5 2l4-1 1 2h4l1-2 4 1q4 6 4 12l-5 3-2-2 2-1q-6 2-12 0l2 1-2 2-5-3Q1 8 5 2z"/><circle cx="9" cy="9" r="2" fill="#eee"/><circle cx="15" cy="9" r="2" fill="#eee"/></svg> Open Discord</a><button class="secondary" id="copy">Copy invite</button></nav></section></main>
 <script>
 const el = id => document.getElementById(id);
 let revision = 0;
@@ -57,6 +57,6 @@ el("copy").onclick = async () => {
   try { await navigator.clipboard.writeText(el("join").href); el("status").textContent = "Invite copied."; }
   catch { el("invite").value = el("join").href; el("invite").select(); el("status").textContent = "Invite selected. Use your device's copy command."; }
 };
-const initial = new URLSearchParams(location.search).get("invite");
+const initial = new URLSearchParams(location.search).get("invite") || "https://discord.gg/rbj2YC6dcu";
 if (initial) { el("invite").value = initial; loadInvite(); }
 </script></html>

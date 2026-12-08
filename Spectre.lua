@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.12.0"
+Lib.Version = "1.13.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -320,7 +320,7 @@ local function make(class, props)
 	end
 	if class == "ImageLabel" and inst.Name ~= "Shadow" and inst.Name ~= "Avatar" then
 		bindAccent(inst, "ImageColor3")
-	elseif class == "TextButton" then
+	elseif class == "TextButton" and not (parent and parent.Name == "Tabs") then
 		local pulse
 		inst.Activated:Connect(function()
 			if not inst.Parent then return end
@@ -1013,7 +1013,6 @@ local function makeWindow(props)
 	end)
 	searchInput.FocusLost:Connect(function()
 		searchStroke.Color = Lib.Theme.Stroke
-		win:_filter(searchInput.Text)
 	end)
 	searchInput:GetPropertyChangedSignal("Text"):Connect(function()
 		win:_filter(searchInput.Text)
@@ -1239,8 +1238,8 @@ local function makeWindow(props)
 	local openButton = textButton(win.Gui, {
 		Name = "Spectre_OpenButton",
 		Text = "",
-		BackgroundColor3 = Lib.Theme.Surface2,
-		BackgroundTransparency = 0.02,
+		BackgroundColor3 = Color3.new(1,1,1),
+		BackgroundTransparency = 0.09,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, 96),
 		Size = UDim2.fromOffset(156, TOUCH and 44 or 36),
@@ -1249,18 +1248,79 @@ local function makeWindow(props)
 	})
 	corner(openButton, 999)
 	local openStroke = stroke(openButton, Lib.Theme.StrokeHover, 1, 0.2)
-	local openIcon = iconImage(openButton, "layout-dashboard", TOUCH and 22 or 18, Lib.Theme.Text, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 21, 0.5, 0),
-		ZIndex = 51,
+	make("UIGradient", {
+		Parent = openButton, Rotation = 70,
+		Color = ColorSequence.new(Color3.fromRGB(58, 60, 65), Color3.fromRGB(9, 10, 12)),
+		Transparency = NumberSequence.new(0.08, 0.32),
 	})
-	if not openIcon then
-		openButton.Text = "◈"
-		openButton.Font = Enum.Font.GothamBold
-		openButton.TextSize = TOUCH and 22 or 18
+	local emblem = make("Frame", {
+		Parent = openButton, Name = "SpectreMark", BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32), ZIndex = 51,
+	})
+	-- Grayscale and alpha samples of the supplied transparent Spectre emblem.
+	local pixels = {
+		"0000000000000000000000000000000000000000000000000000000000000000",
+		"0000000000000000000000000000000000000000000000000000000000000000",
+		"000000000000000000000000000000000000000000000062879a6a7600000000",
+		"0000000000000000000000000000000000000000c1956b6f7f6f4f4f77000000",
+		"00000000000000000000000000000000000000d8feefdf9f6f5f6f4f6f740000",
+		"000000000000000000000000000000000000b4efdfefffffdf7f4f3f5f8d9100",
+		"0000000000000000000000005497a9aabadacdaf8f8fafdfefef9f3f3f5f7600",
+		"00000000000000000000559cbfaf8f7f8f8f7f5f4f3f2f3f9fdfef7f2f3f6600",
+		"0000000000000000019acfaf5f2f1f1f0f0f0f0f1f2f3f5f8f8fdfad2a4f5200",
+		"0000000000000001accf7f4f3f2f1f1f1f1f1f2f3f4f8fdfad4e9fa5849fd7a0",
+		"00000000000001bcef9f6f4f2f1f1f1f1f1f1f1f2f3fafa800612200ccffffb3",
+		"000000000000caff9f4f1f1f2f4f4f4f4f4f4f3f3f7f6b375a7caab599bfada1",
+		"0000000000d7ff9f3f1f1f4f5a576666766656395f48043424283fafb8633100",
+		"00000000c4af6f4f2f2f3f3900000000000000112300000000000b7fcd000000",
+		"000000917a3f2f2f2f2f4f4b43000000000000000000000000034ecf98000000",
+		"00000044232b5f2f2f1f2f5f7f8d9bb9d7b5835100000000036ebf9a00000000",
+		"0000001000136e9f5f2f2f2f3f4f6f8f9f8f6f5d39020077afaf770000000000",
+		"000000000000148ecf9f4f2f1f1f1f2f1f1f0f0f3f7ecdcfa922000000000000",
+		"000000000076470477ad9f6f3f2f1f1f0f0f3f8fdfdf8f380000000000000000",
+		"000000c38c69310000003457493a1c1f4f9fcfcf8f3f1f3e4300000000000000",
+		"0000c59f580000000000000000758a9ead6f4f2f1f1f1f1f3b00000000000000",
+		"00e3bf3d000000001254788c8d9c988300062f2f1f1f1f1f3f31000000000000",
+		"00c5ef7f6b7a7b7c7c7c7a856200000000001c3f1f1f1f1f3f32000000000000",
+		"0000b6c9aa998774936a00000000000000702d2f2f1f2f3f5e11000000000000",
+		"00000000000000e2bd5f394444658575553b1f2f3f2f3f8f6900000000000000",
+		"000000000000d5de7f2f2f2f2f3f4f3f3f2f1f2f3f4faf9e1200000000000000",
+		"0000000000d7df7f3f2f1f1f0f0f0f0f1f1f2f5f7fcfbf340000000000000000",
+		"00000000d9cf6f3f2f1f0f0f0f1f1f1f2f4f8fcfefbd34000000000000000000",
+		"000062abdf7f5f4f3f3f3f3f4f5f6f7f8fbfcfcd870100000000000000000000",
+		"0000536636354535353535354545455555553300000000000000000000000000",
+		"0000000000000000000000000000000000000000000000000000000000000000",
+		"0000000000000000000000000000000000000000000000000000000000000000",
+	}
+	local built = false
+	local function drawEmblem()
+		if built or not openButton.Visible then return end
+		built = true
+		for y, row in ipairs(pixels) do
+			for half = 0, 1 do
+				local colors, opacity = {}, {}
+				local visible = false
+				for index = 0, 15 do
+					local offset = half * 32 + index * 2 + 1
+					local tone = tonumber(row:sub(offset, offset), 16) / 15
+					local alpha = tonumber(row:sub(offset + 1, offset + 1), 16) / 15
+					visible = visible or alpha > 0
+					table.insert(colors, ColorSequenceKeypoint.new(index / 15, Color3.new(tone, tone, tone)))
+					table.insert(opacity, NumberSequenceKeypoint.new(index / 15, 1 - alpha))
+				end
+				if visible then
+					local strip = make("Frame", { Parent = emblem, BorderSizePixel = 0, ZIndex = 52,
+						BackgroundColor3 = Color3.new(1,1,1), Position = UDim2.fromOffset(half * 16, y - 1),
+						Size = UDim2.fromOffset(16, 1) })
+					make("UIGradient", { Parent = strip, Color = ColorSequence.new(colors), Transparency = NumberSequence.new(opacity) })
+				end
+			end
+		end
 	end
+	openButton:GetPropertyChangedSignal("Visible"):Connect(drawEmblem)
 	textLabel(openButton, { Name = "WindowTitle", Text = win.Title, Font = Enum.Font.GothamBold,
-		Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -52, 1, 0),
+		Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -62, 1, 0),
 		TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 51,
 	})
 	win.OpenButton = openButton
@@ -1477,18 +1537,12 @@ local function makeWindow(props)
 		win:Show()
 	end)
 	openButton.MouseEnter:Connect(function()
-		tween(openButton, { BackgroundColor3 = Lib.Theme.Surface3 }, 0.15)
+		tween(openButton, { BackgroundTransparency = 0.02 }, 0.15)
 		openStroke.Color = Lib.Theme.Accent
-		if openIcon then
-			tween(openIcon, { ImageColor3 = Lib.Theme.Accent }, 0.15)
-		end
 	end)
 	openButton.MouseLeave:Connect(function()
-		tween(openButton, { BackgroundColor3 = Lib.Theme.Surface2 }, 0.15)
+		tween(openButton, { BackgroundTransparency = 0.09 }, 0.15)
 		openStroke.Color = Lib.Theme.StrokeHover
-		if openIcon then
-			tween(openIcon, { ImageColor3 = Lib.Theme.Accent }, 0.15)
-		end
 	end)
 
 	-- viewport changes -----------------------------------------------------
@@ -1586,45 +1640,90 @@ local function makeWindow(props)
 	end
 
 	-- flags ----------------------------------------------------------------
-	local results = make("ScrollingFrame", {
-		Parent = content, Name = "SearchResults", BackgroundColor3 = Lib.Theme.Background,
-		BorderSizePixel = 0, Visible = false, Size = UDim2.fromScale(1, 1),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollBarThickness = 3, ZIndex = 20,
+	local results = make("Frame", {
+		Parent = body, Name = "SearchResults", BackgroundColor3 = Lib.Theme.Surface2,
+		BorderSizePixel = 0, Visible = false, ClipsDescendants = true, ZIndex = 30,
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, TOUCH and -82 or -70, 0, 42),
 	})
-	make("UIListLayout", { Parent = results, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
+	corner(results, 8)
+	local suggestions, selected = {}, 1
+	local function dismissSearch()
+		results.Visible = false
+		searchInput.Text = ""
+	end
+	local function choose(index)
+		local suggestion = suggestions[index]
+		if not suggestion then return end
+		local entry = suggestion.entry
+		dismissSearch()
+		searchInput:ReleaseFocus()
+		if not entry.Frame.Parent then return end
+		win:SelectTab(entry.Tab)
+		task.defer(function()
+			if not entry.Frame.Parent then return end
+			local column = entry.Section.Frame.Parent
+			column.CanvasPosition = Vector2.new(0, math.max(0, column.CanvasPosition.Y + entry.Frame.AbsolutePosition.Y - column.AbsolutePosition.Y - 8))
+		end)
+	end
+	local function highlight(index)
+		selected = index
+		for i, suggestion in ipairs(suggestions) do
+			suggestion.button.BackgroundTransparency = i == selected and 0 or 1
+		end
+	end
 	function win:_filter(query)
-		query = tostring(query or ""):lower():match("^%s*(.-)%s*$")
 		for _, child in ipairs(results:GetChildren()) do
 			if child:IsA("GuiObject") then child:Destroy() end
 		end
-		results.Visible = query ~= ""
+		suggestions = {}
+		query = tostring(query or ""):lower():match("^%s*(.-)%s*$")
+		results.Visible = (utf8.len(query) or 0) >= 2
 		if not results.Visible then return end
-		results.CanvasPosition = Vector2.new()
-		local count = 0
-		for _, entry in ipairs(self.Controls) do
-			local context = entry.Tab.Name .. " / " .. entry.Section.Name
-			if entry.Title ~= "" and (entry.Title .. " " .. context):lower():find(query, 1, true) then
-				count = count + 1
-				local button = textButton(results, { Text = "", Size = UDim2.new(1, -5, 0, 48),
-					LayoutOrder = count, BackgroundColor3 = Lib.Theme.Surface2, BackgroundTransparency = 0, ZIndex = 21 })
-				corner(button, 8)
-				textLabel(button, { Text = entry.Title, Font = Enum.Font.GothamMedium, Position = UDim2.fromOffset(12, 4),
-					Size = UDim2.new(1, -24, 0, 21), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 22 })
-				textLabel(button, { Text = context, TextSize = 12, TextColor3 = Lib.Theme.SubText,
-					Position = UDim2.fromOffset(12, 25), Size = UDim2.new(1, -24, 0, 17), ZIndex = 22 })
-				button.Activated:Connect(function()
-					searchInput.Text = ""
-					self:SelectTab(entry.Tab)
-					task.defer(function()
-						if not entry.Frame.Parent then return end
-						local col = entry.Section.Frame.Parent
-						col.CanvasPosition = Vector2.new(0, math.max(0, col.CanvasPosition.Y + entry.Frame.AbsolutePosition.Y - col.AbsolutePosition.Y - 8))
-					end)
-				end)
+		local matches = {}
+		for order, entry in ipairs(self.Controls) do
+			local title = entry.Title:lower()
+			local position = title:find(query, 1, true)
+			if position then
+				table.insert(matches, { entry = entry, order = order, rank = title == query and 0 or position })
 			end
 		end
-		if count == 0 then textLabel(results, { Text = "Sin resultados", TextColor3 = Lib.Theme.SubText, ZIndex = 21 }) end
+		table.sort(matches, function(left, right)
+			if left.rank == right.rank then return left.order < right.order end
+			return left.rank < right.rank
+		end)
+		local height = TOUCH and 44 or 36
+		local count = math.min(#matches, 4, math.max(1, math.floor((win._height - 60) / height)))
+		results.Size = UDim2.new(0, math.min(292, math.max(1, win._width - 100)), 0, math.max(count, 1) * height + 8)
+		if count == 0 then
+			textLabel(results, { Text = "Sin coincidencias", Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1,-24,1,0), ZIndex = 31 })
+		end
+		for index = 1, count do
+			local entry = matches[index].entry
+			local row = textButton(results, { Name = "Suggestion", Text = "", Position = UDim2.fromOffset(4, 4 + (index-1)*height),
+				Size = UDim2.new(1,-8,0,height), BackgroundColor3 = Lib.Theme.Surface3, ZIndex = 31 })
+			corner(row, 5)
+			textLabel(row, { Text = entry.Title, Position = UDim2.fromOffset(8,0), Size = UDim2.new(0.72,-12,1,0),
+				TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 32 })
+			textLabel(row, { Text = entry.Tab.Name, Position = UDim2.fromScale(0.72,0), Size = UDim2.new(0.28,-8,1,0),
+				TextSize = 11, TextColor3 = Lib.Theme.SubText, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 32 })
+			suggestions[index] = { entry = entry, button = row }
+			row.MouseEnter:Connect(function() highlight(index) end)
+			row.Activated:Connect(function() choose(index) end)
+		end
+		highlight(1)
 	end
+	searchInput.FocusLost:Connect(function(enter)
+		if enter and results.Visible then choose(selected) end
+	end)
+	connectUntilDestroyed(root, UserInputService.InputBegan, function(input)
+		if not results.Visible then return end
+		if input.KeyCode == Enum.KeyCode.Escape or (isPointer(input) and not isInside(results, input) and not isInside(searchBox, input)) then
+			dismissSearch()
+		elseif #suggestions > 0 and searchInput:IsFocused() then
+			if input.KeyCode == Enum.KeyCode.Down then highlight(math.min(#suggestions, selected + 1)) end
+			if input.KeyCode == Enum.KeyCode.Up then highlight(math.max(1, selected - 1)) end
+		end
+	end)
 
 	function win:Tab(name, icon)
 		local tab = setmetatable({
@@ -1731,7 +1830,9 @@ local function makeWindow(props)
 			})
 			make("UIPadding", {
 				Parent = frame,
-				PaddingRight = UDim.new(0, 2),
+				PaddingTop = UDim.new(0, 3),
+				PaddingLeft = UDim.new(0, 3),
+				PaddingRight = UDim.new(0, 4),
 				PaddingBottom = UDim.new(0, 16),
 			})
 			return frame
@@ -2086,7 +2187,7 @@ local function makeSection(tab, name, side, icon)
 		ZIndex = 6,
 	})
 	corner(frame, 12)
-	stroke(frame, Lib.Theme.Stroke, 1, 0.4)
+	
 
 	make("UIListLayout", {
 		Parent = frame,

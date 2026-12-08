@@ -43,7 +43,7 @@ Lib.Touch   = TOUCH
 
 -- pure black base, near-black surfaces
 Lib.Theme = {
-	Background  = Color3.fromRGB(13, 15, 23),
+	Background  = Color3.fromRGB(0, 0, 0),
 	Surface     = Color3.fromRGB(23, 26, 38),
 	Surface2    = Color3.fromRGB(33, 38, 54),
 	Surface3    = Color3.fromRGB(43, 50, 69),

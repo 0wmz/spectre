@@ -12,13 +12,13 @@ examples/demo.lua  ejemplo con todos los controles
 ## Cargar
 
 ```lua
-local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/ojbs-ui/main/Spectre.lua"))()
+local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua"))()
 ```
 
 Espejo si raw.githubusercontent está bloqueado:
 
 ```lua
-local Spectre = loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/0wmz/ojbs-ui@main/Spectre.lua"))()
+local Spectre = loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/0wmz/spectre@main/Spectre.lua"))()
 ```
 
 ## Empezar
@@ -46,8 +46,9 @@ Al ocultarla aparece el botón flotante `◈`, que se puede arrastrar y reabre l
 |---|---|
 | `win:Tab(nombre, icono)` | crea una pestaña, devuelve el tab |
 | `win:SelectTab(tab o índice)` | cambia de pestaña |
-| `win:Show()` / `win:Hide()` / `win:Toggle(estado)` | visibilidad con animación |
-| `win:Minimize(estado)` | colapsa a la barra superior |
+| `win:Show()` / `win:Hide()` / `win:Toggle(estado)` | visibilidad con animación; al ocultar queda el botón flotante |
+| `win:Minimize(estado)` | colapsa a la burbuja (igual que ocultar) |
+| `win:Close()` | cierra de verdad: anima y destruye la UI completa |
 | `win:SetGameName(texto)` | cambia la placa del juego (sin argumento usa el nombre del place) |
 | `win:SetAccent(color)` | color de acento de toda la UI |
 | `win:SetToggleKey(Enum.KeyCode.X)` | tecla para ocultar/mostrar |
@@ -80,6 +81,32 @@ sec:Space(8)
 Los controles devuelven un handle con `:Get()`, `:Set(valor)` y `:Destroy()`.
 
 Atajo: si solo usás una sección, `tab:Toggle{...}`, `tab:Slider{...}`, etc. crean la sección por defecto.
+
+## Iconos
+
+Set Lucide adentro, sin descargas (assets de Roblox). Las pestañas y secciones eligen icono por nombre:
+
+```lua
+win:Tab("Combat")            -- busca "combat" -> swords
+win:Tab("Visuals", "eye")    -- explícito
+tab:Section("Aim", "Left")   -- crosshair por alias
+```
+
+Alias incluidos: combat, aim, visual(s), esp, misc, main, player(s), weapon(s), movement, teleport, farm, config, about, credits, rage, exploit, script, skin, shop, money, inventory, protection, speed, tools, world, sound, keybinds, colors, logs, stats, profile.
+
+Controles con `Icon`:
+
+```lua
+sec:Toggle{ Name = "ESP", Flag = "esp", Icon = "eye" }
+sec:Button{ Name = "Ejecutar", Icon = "chevron-right", Callback = fn }
+```
+
+`Spectre:GetIcon("crosshair")` devuelve el `rbxassetid://...`; acepta también un asset propio (`"rbxassetid://123"`). Si el nombre no existe, la pestaña usa el texto que le pasaste como glifo.
+
+## Cerrar y minimizar
+
+- `–` (minimizar) y la tecla `RightShift`: la ventana se desvanece y queda el botón flotante, que se arrastra y la reabre.
+- `x` (cerrar): cierra de verdad, anima la salida y destruye la UI (también desconecta la tecla).
 
 ## Notificaciones
 

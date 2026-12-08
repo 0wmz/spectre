@@ -1,12 +1,13 @@
 --!nonstrict
 --[[
-	Spectre  ·  v1.2.0
+	Spectre  ·  v1.3.0
 	Single-file interface library for Roblox executor scripts.
-	Pure black theme, spring animations, PC + mobile, floating reopen button,
-	game-name plaque in the footer.
+	Pure black theme, Lucide icons, spring animations, PC + mobile,
+	floating reopen button, game-name plaque in the footer.
+	X closes the UI, the minus collapses it to the floating button.
 
 	Load:
-		local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/ojbs-ui/main/Spectre.lua"))()
+		local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua"))()
 
 	Build:
 		local win = Spectre:CreateWindow({
@@ -35,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.2.0"
+Lib.Version = "1.3.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -58,6 +59,246 @@ Lib.Theme = {
 	Error       = Color3.fromRGB(236, 104, 112),
 	Shadow      = Color3.fromRGB(0, 0, 0),
 }
+
+-- ===========================================================================
+-- icons
+-- ===========================================================================
+
+-- icon set (Lucide, Roblox assets)
+local ICON_IDS = {
+	["activity"] = "rbxassetid://94212016861936",
+	["alarm-clock"] = "rbxassetid://126259032907535",
+	["award"] = "rbxassetid://132740088158419",
+	["badge-check"] = "rbxassetid://76078495178149",
+	["ban"] = "rbxassetid://90767043015246",
+	["battery"] = "rbxassetid://70765800346189",
+	["bell"] = "rbxassetid://97392696311902",
+	["bike"] = "rbxassetid://102930322246035",
+	["bird"] = "rbxassetid://132284145117371",
+	["bolt"] = "rbxassetid://102881251417484",
+	["bone"] = "rbxassetid://111242153474115",
+	["box"] = "rbxassetid://101768155599700",
+	["boxes"] = "rbxassetid://136372617578355",
+	["brush"] = "rbxassetid://127035535799640",
+	["bug"] = "rbxassetid://83626408925438",
+	["camera"] = "rbxassetid://79950339943067",
+	["car"] = "rbxassetid://121065933462582",
+	["cat"] = "rbxassetid://124252153404931",
+	["chart-line"] = "rbxassetid://101833156055618",
+	["check"] = "rbxassetid://93898873302694",
+	["check-check"] = "rbxassetid://95183312173858",
+	["chevron-down"] = "rbxassetid://134243273101015",
+	["chevron-left"] = "rbxassetid://73780377692148",
+	["chevron-right"] = "rbxassetid://92473583511724",
+	["chevron-up"] = "rbxassetid://122444883127455",
+	["circle"] = "rbxassetid://130359823580534",
+	["circle-dot"] = "rbxassetid://82947033619201",
+	["circle-slash"] = "rbxassetid://125206439913049",
+	["clipboard"] = "rbxassetid://89601995828423",
+	["clock"] = "rbxassetid://121808839832144",
+	["cloud"] = "rbxassetid://121226497050352",
+	["coins"] = "rbxassetid://116510979641930",
+	["compass"] = "rbxassetid://115123411028382",
+	["copy"] = "rbxassetid://78979572434545",
+	["cpu"] = "rbxassetid://77549309870247",
+	["crosshair"] = "rbxassetid://134242818164054",
+	["crown"] = "rbxassetid://127843403295538",
+	["database"] = "rbxassetid://126791525623846",
+	["dog"] = "rbxassetid://71920105558570",
+	["dollar-sign"] = "rbxassetid://127320961224019",
+	["dot"] = "rbxassetid://137321056643916",
+	["download"] = "rbxassetid://134814648082393",
+	["droplet"] = "rbxassetid://100597455015098",
+	["droplets"] = "rbxassetid://140111846025180",
+	["eraser"] = "rbxassetid://133957773112410",
+	["expand"] = "rbxassetid://137492887754537",
+	["eye"] = "rbxassetid://100033680381365",
+	["eye-off"] = "rbxassetid://135928786788378",
+	["file-text"] = "rbxassetid://90496405707281",
+	["fish"] = "rbxassetid://124360663785796",
+	["flame"] = "rbxassetid://98218034436456",
+	["flame-kindling"] = "rbxassetid://139728976917928",
+	["focus"] = "rbxassetid://87493973153317",
+	["folder"] = "rbxassetid://80846616596607",
+	["gamepad"] = "rbxassetid://121607283959010",
+	["gamepad-2"] = "rbxassetid://92483947987410",
+	["gauge"] = "rbxassetid://110273524101447",
+	["gem"] = "rbxassetid://112904952151156",
+	["ghost"] = "rbxassetid://113822048130017",
+	["gift"] = "rbxassetid://109855212076373",
+	["globe"] = "rbxassetid://114238209622913",
+	["hard-drive"] = "rbxassetid://88183305858463",
+	["headphones"] = "rbxassetid://118833729589183",
+	["heart"] = "rbxassetid://116559368303288",
+	["hexagon"] = "rbxassetid://127592089339199",
+	["house"] = "rbxassetid://98755624629571",
+	["image"] = "rbxassetid://112751259236831",
+	["info"] = "rbxassetid://124560466474914",
+	["key-round"] = "rbxassetid://83619031955390",
+	["keyboard"] = "rbxassetid://121474456068237",
+	["laptop"] = "rbxassetid://111387063244975",
+	["layout-dashboard"] = "rbxassetid://139929981863901",
+	["leaf"] = "rbxassetid://119951075637174",
+	["link"] = "rbxassetid://131607023382430",
+	["list"] = "rbxassetid://113179976918783",
+	["list-collapse"] = "rbxassetid://124505247702401",
+	["lock"] = "rbxassetid://134724289526879",
+	["log-out"] = "rbxassetid://84895399304975",
+	["mail"] = "rbxassetid://103945161245599",
+	["map"] = "rbxassetid://95107167260947",
+	["map-pin"] = "rbxassetid://84279202219901",
+	["maximize"] = "rbxassetid://76045941763188",
+	["maximize-2"] = "rbxassetid://73085922906397",
+	["medal"] = "rbxassetid://79016002264450",
+	["message-square"] = "rbxassetid://83881670383280",
+	["mic"] = "rbxassetid://89640799126523",
+	["minimize"] = "rbxassetid://121304296213645",
+	["minimize-2"] = "rbxassetid://116269596042539",
+	["minus"] = "rbxassetid://118026365011536",
+	["monitor"] = "rbxassetid://72664649203050",
+	["moon"] = "rbxassetid://83380517901735",
+	["mouse"] = "rbxassetid://73096068864710",
+	["mouse-pointer-2"] = "rbxassetid://117093892862228",
+	["move"] = "rbxassetid://116138709011735",
+	["music"] = "rbxassetid://113343203848535",
+	["navigation"] = "rbxassetid://79308213542922",
+	["octagon-alert"] = "rbxassetid://140438367956051",
+	["package"] = "rbxassetid://97261141732706",
+	["paintbrush"] = "rbxassetid://125572663700289",
+	["palette"] = "rbxassetid://86350350950064",
+	["panel-left"] = "rbxassetid://97419752870313",
+	["panel-left-close"] = "rbxassetid://126579818823552",
+	["paw-print"] = "rbxassetid://112218825427601",
+	["pipette"] = "rbxassetid://133167932934404",
+	["plane"] = "rbxassetid://126985561580989",
+	["plus"] = "rbxassetid://111774323017047",
+	["power"] = "rbxassetid://96479131758775",
+	["radar"] = "rbxassetid://138528222906635",
+	["redo-2"] = "rbxassetid://70451039017914",
+	["refresh-cw"] = "rbxassetid://138133190015277",
+	["rocket"] = "rbxassetid://87412317685854",
+	["rotate-ccw"] = "rbxassetid://110116685948665",
+	["save"] = "rbxassetid://126116963775616",
+	["scan"] = "rbxassetid://123104789658180",
+	["scan-eye"] = "rbxassetid://99244790601968",
+	["scan-face"] = "rbxassetid://109959345069668",
+	["scan-line"] = "rbxassetid://126544908146540",
+	["search"] = "rbxassetid://121018724060431",
+	["send"] = "rbxassetid://127751956873796",
+	["server"] = "rbxassetid://92188766517878",
+	["settings"] = "rbxassetid://80758916183665",
+	["settings-2"] = "rbxassetid://135684703553372",
+	["shield"] = "rbxassetid://110987169760162",
+	["shield-alert"] = "rbxassetid://114995877719925",
+	["shield-check"] = "rbxassetid://87354736164608",
+	["shrink"] = "rbxassetid://90953687918880",
+	["skull"] = "rbxassetid://137726256442333",
+	["sliders-horizontal"] = "rbxassetid://85538382643347",
+	["smartphone"] = "rbxassetid://96623008834511",
+	["sparkles"] = "rbxassetid://138635884129147",
+	["sprout"] = "rbxassetid://100091687832508",
+	["square"] = "rbxassetid://86304921356806",
+	["star"] = "rbxassetid://136141469398409",
+	["sun"] = "rbxassetid://110150589884127",
+	["sun-medium"] = "rbxassetid://130278807964710",
+	["sword"] = "rbxassetid://124448418211665",
+	["swords"] = "rbxassetid://81872698913435",
+	["tablet"] = "rbxassetid://128403991264386",
+	["target"] = "rbxassetid://87563802520297",
+	["terminal"] = "rbxassetid://106783148545356",
+	["thermometer"] = "rbxassetid://106546011492311",
+	["timer"] = "rbxassetid://85473888890506",
+	["trash-2"] = "rbxassetid://109843431391323",
+	["trending-up"] = "rbxassetid://81819858538839",
+	["trophy"] = "rbxassetid://131545003268773",
+	["undo-2"] = "rbxassetid://113885292059932",
+	["upload"] = "rbxassetid://138212042425501",
+	["user"] = "rbxassetid://81589895647169",
+	["user-round"] = "rbxassetid://136485052187963",
+	["users"] = "rbxassetid://115398113982385",
+	["video"] = "rbxassetid://107587444636945",
+	["volume-2"] = "rbxassetid://89344380902620",
+	["wallet"] = "rbxassetid://132331555762628",
+	["wheat"] = "rbxassetid://85261952080359",
+	["wifi"] = "rbxassetid://104669375183960",
+	["wind"] = "rbxassetid://114551690399915",
+	["x"] = "rbxassetid://110786993356448",
+	["zap"] = "rbxassetid://130551565616516",
+}
+
+local ICON_ALIASES = {
+	about = "info",
+	aim = "crosshair",
+	aimbot = "crosshair",
+	cash = "wallet",
+	character = "user-round",
+	colors = "palette",
+	combat = "swords",
+	config = "sliders-horizontal",
+	configs = "sliders-horizontal",
+	credits = "heart",
+	defense = "shield-check",
+	esp = "scan-eye",
+	exploit = "terminal",
+	farm = "wheat",
+	farming = "sprout",
+	fight = "swords",
+	home = "house",
+	inventory = "box",
+	items = "package",
+	keybinds = "keyboard",
+	logs = "clipboard",
+	main = "house",
+	misc = "settings",
+	miscellaneous = "list",
+	money = "dollar-sign",
+	movement = "move",
+	music = "music",
+	player = "user",
+	players = "users",
+	profile = "user-round",
+	protection = "shield",
+	rage = "flame",
+	render = "image",
+	script = "terminal",
+	scripts = "terminal",
+	setting = "settings",
+	settings = "settings",
+	shop = "coins",
+	skin = "palette",
+	sound = "volume-2",
+	speed = "gauge",
+	stats = "activity",
+	teleport = "map-pin",
+	teleports = "navigation",
+	theme = "paintbrush",
+	tools = "sword",
+	utility = "settings-2",
+	visual = "eye",
+	visuals = "eye",
+	weapon = "sword",
+	weapons = "swords",
+	world = "globe",
+}
+
+function Lib:GetIcon(name)
+	if type(name) == "number" then
+		return "rbxassetid://" .. tostring(name)
+	end
+	if type(name) ~= "string" or name == "" then
+		return nil
+	end
+	if name:match("^rbxassetid://") or name:match("^rbxasset://") or name:match("^https?://") then
+		return name
+	end
+	local key = string.lower(name)
+	local direct = ICON_IDS[key]
+	if direct then
+		return direct
+	end
+	local alias = ICON_ALIASES[key]
+	return alias and ICON_IDS[alias] or nil
+end
 
 -- ===========================================================================
 -- primitives
@@ -140,6 +381,38 @@ local function textButton(parent, props)
 		data[key] = value
 	end
 	return make("TextButton", data)
+end
+
+-- image icon; returns nil when the name is not in the set
+local function iconImage(parent, name, size, color, props)
+	local asset = Lib:GetIcon(name)
+	if not asset then
+		return nil
+	end
+	local data = {
+		Parent = parent,
+		Name = "Icon",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = asset,
+		ImageColor3 = color or Lib.Theme.SubText,
+		ScaleType = Enum.ScaleType.Fit,
+		Size = UDim2.fromOffset(size or 14, size or 14),
+		ZIndex = 8,
+	}
+	for key, value in next, props or {} do
+		data[key] = value
+	end
+	return make("ImageLabel", data)
+end
+
+-- icon, or the literal glyph when the name is not part of the set
+local function iconIn(parent, name, props, glyphProps)
+	local img = iconImage(parent, name, nil, nil, props)
+	if img then
+		return img, false
+	end
+	return textLabel(parent, glyphProps or {}), true
 end
 
 local TWEEN_CACHE = {}
@@ -492,6 +765,7 @@ local function makeWindow(props)
 		Sections = {},
 		Controls = {},
 		_setters = {},
+		_connections = {},
 		_autosave = props.Autosave == true,
 		_configName = props.ConfigName,
 		_destroyed = false,
@@ -606,7 +880,7 @@ local function makeWindow(props)
 	local function iconButton(name, glyph, xOffset, onClick)
 		local btn = textButton(topbar, {
 			Name = name,
-			Text = glyph,
+			Text = "",
 			TextSize = 15,
 			TextColor3 = Lib.Theme.SubText,
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -615,22 +889,48 @@ local function makeWindow(props)
 			ZIndex = 7,
 		})
 		corner(btn, 7)
+
+		local img = iconImage(btn, glyph, TOUCH and 15 or 13, Lib.Theme.SubText, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			ZIndex = 9,
+		})
+		local text
+		if not img then
+			text = textLabel(btn, {
+				Text = glyph,
+				TextSize = 15,
+				TextColor3 = Lib.Theme.SubText,
+				Size = UDim2.fromScale(1, 1),
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ZIndex = 8,
+			})
+		end
+
+		local function paint(color)
+			if img then
+				img.ImageColor3 = color
+			else
+				text.TextColor3 = color
+			end
+		end
+
 		btn.MouseEnter:Connect(function()
 			tween(btn, { BackgroundTransparency = 0.35, BackgroundColor3 = Lib.Theme.Surface3 }, 0.12)
-			btn.TextColor3 = Lib.Theme.Text
+			paint(Lib.Theme.Text)
 		end)
 		btn.MouseLeave:Connect(function()
 			tween(btn, { BackgroundTransparency = 1 }, 0.14)
-			btn.TextColor3 = Lib.Theme.SubText
+			paint(Lib.Theme.SubText)
 		end)
 		btn.MouseButton1Click:Connect(onClick)
 		return btn
 	end
 
-	local closeBtn = iconButton("Close", "×", -10, function()
-		win:Hide()
+	local closeBtn = iconButton("Close", "x", -10, function()
+		win:Close()
 	end)
-	local minBtn = iconButton("Minimize", "–", TOUCH and -46 or -38, function()
+	local minBtn = iconButton("Minimize", "minus", TOUCH and -46 or -38, function()
 		win:Minimize()
 	end)
 	win.CloseButton = closeBtn
@@ -650,14 +950,21 @@ local function makeWindow(props)
 	corner(searchBox, 7)
 	local searchStroke = stroke(searchBox, Lib.Theme.Stroke, 1, 0.4)
 
-	textLabel(searchBox, {
-		Text = "⌕",
-		TextSize = 13,
-		TextColor3 = Lib.Theme.Dim,
-		Position = UDim2.fromOffset(8, 0),
-		Size = UDim2.fromOffset(16, 24),
+	local searchGlyph = iconImage(searchBox, "search", 12, Lib.Theme.Dim, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
 		ZIndex = 7,
 	})
+	if not searchGlyph then
+		textLabel(searchBox, {
+			Text = "⌕",
+			TextSize = 13,
+			TextColor3 = Lib.Theme.Dim,
+			Position = UDim2.fromOffset(8, 0),
+			Size = UDim2.fromOffset(16, 24),
+			ZIndex = 7,
+		})
+	end
 	local searchInput = make("TextBox", {
 		Parent = searchBox,
 		Name = "Input",
@@ -821,15 +1128,22 @@ local function makeWindow(props)
 	corner(gamePill, 5)
 	stroke(gamePill, Lib.Theme.Stroke, 1, 0.3)
 
-	textLabel(gamePill, {
-		Name = "Glyph",
-		Text = "▣",
-		TextSize = 9,
-		TextColor3 = Lib.Theme.Dim,
-		Position = UDim2.fromOffset(7, 0),
-		Size = UDim2.fromOffset(12, TOUCH and 21 or 18),
+	local gameGlyph = iconImage(gamePill, "gamepad-2", 11, Lib.Theme.Dim, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
 		ZIndex = 8,
 	})
+	if not gameGlyph then
+		textLabel(gamePill, {
+			Name = "Glyph",
+			Text = "▣",
+			TextSize = 9,
+			TextColor3 = Lib.Theme.Dim,
+			Position = UDim2.fromOffset(7, 0),
+			Size = UDim2.fromOffset(12, TOUCH and 21 or 18),
+			ZIndex = 8,
+		})
+	end
 
 	local gameLabel = textLabel(gamePill, {
 		Name = "GameName",
@@ -857,37 +1171,71 @@ local function makeWindow(props)
 	-- reopen button --------------------------------------------------------
 	local openButton = textButton(win.Gui, {
 		Name = "Spectre_OpenButton",
-		Text = "◈",
-		Font = Enum.Font.GothamBold,
-		TextSize = TOUCH and 22 or 18,
-		TextColor3 = Lib.Theme.Text,
+		Text = "",
 		BackgroundColor3 = Lib.Theme.Surface2,
-		BackgroundTransparency = 0.05,
+		BackgroundTransparency = 0.02,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(44, 96),
-		Size = UDim2.fromOffset(TOUCH and 54 or 46, TOUCH and 54 or 46),
+		Position = UDim2.fromOffset(TOUCH and 40 or 36, TOUCH and 110 or 96),
+		Size = UDim2.fromOffset(TOUCH and 52 or 44, TOUCH and 52 or 44),
 		Visible = false,
 		ZIndex = 50,
 	})
 	corner(openButton, 999)
-	local openStroke = stroke(openButton, Lib.Theme.Accent, 1, 0.15)
+	local openStroke = stroke(openButton, Lib.Theme.StrokeHover, 1, 0.2)
+	local openIcon = iconImage(openButton, "layout-dashboard", TOUCH and 22 or 18, Lib.Theme.Text, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		ZIndex = 51,
+	})
+	if not openIcon then
+		openButton.Text = "◈"
+		openButton.Font = Enum.Font.GothamBold
+		openButton.TextSize = TOUCH and 22 or 18
+	end
 	win.OpenButton = openButton
 
 	local openScale = make("UIScale", { Parent = openButton, Scale = 1 })
 
 	-- drag -----------------------------------------------------------------
-	local dragging, dragStart, startCenter = false, nil, nil
+	-- centre is tracked in offset space; AbsoluteSize already carries UIScale,
+	-- so cursor delta and clamp stay in one coordinate system (no jump)
+	local function rootCenter()
+		local viewport = currentViewport()
+		return Vector2.new(
+			root.Position.X.Scale * viewport.X + root.Position.X.Offset,
+			root.Position.Y.Scale * viewport.Y + root.Position.Y.Offset
+		)
+	end
+
+	local function clampCenter(center)
+		local viewport = currentViewport()
+		local half = root.AbsoluteSize / 2
+		local x, y = center.X, center.Y
+		if half.X * 2 <= viewport.X then
+			x = math.clamp(x, half.X, viewport.X - half.X)
+		end
+		if half.Y * 2 <= viewport.Y then
+			y = math.clamp(y, half.Y, viewport.Y - half.Y)
+		end
+		return Vector2.new(x, y)
+	end
+
+	local dragging = false
+	local dragStart, dragOrigin, dragGoal = nil, nil, nil
 
 	topbar.InputBegan:Connect(function(input)
-		if not isPointer(input) then
+		if not isPointer(input) or not win.Open then
 			return
 		end
 		if isInside(searchBox, input) or isInside(closeBtn, input) or isInside(minBtn, input) then
 			return
 		end
+		local center = clampCenter(rootCenter())
 		dragging = true
-		dragStart = input.Position
-		startCenter = root.AbsolutePosition + root.AbsoluteSize / 2
+		dragStart = Vector2.new(input.Position.X, input.Position.Y)
+		dragOrigin = center
+		dragGoal = center
+		root.Position = UDim2.fromOffset(center.X, center.Y)
 		input.Changed:Connect(function()
 			if input.UserInputState == Enum.UserInputState.End then
 				dragging = false
@@ -896,28 +1244,25 @@ local function makeWindow(props)
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if not dragging or not isPointerMove(input) then
+		if not dragging or not isPointerMove(input) or not dragOrigin then
 			return
 		end
-		local viewport = currentViewport()
-		local delta = input.Position - dragStart
-		local halfW = root.AbsoluteSize.X / 2
-		local halfH = root.AbsoluteSize.Y / 2
-		local targetX = startCenter.X + delta.X
-		local targetY = startCenter.Y + delta.Y
-
-		if halfW * 2 <= viewport.X then
-			targetX = math.clamp(targetX, halfW, viewport.X - halfW)
-		end
-		if halfH * 2 <= viewport.Y then
-			targetY = math.clamp(targetY, halfH, viewport.Y - halfH)
-		end
-
-		root.Position = UDim2.fromOffset(targetX, targetY)
+		local point = Vector2.new(input.Position.X, input.Position.Y)
+		dragGoal = clampCenter(dragOrigin + (point - dragStart))
 	end)
 
+	table.insert(win._connections, RunService.RenderStepped:Connect(function(dt)
+		if not dragging or not dragGoal or not win.Open then
+			return
+		end
+		local alpha = 1 - math.exp(-60 * math.min(dt, 0.05))
+		local nextPos = rootCenter():Lerp(dragGoal, alpha)
+		root.Position = UDim2.fromOffset(nextPos.X, nextPos.Y)
+	end))
+
 	-- open button drag / tap -----------------------------------------------
-	local obDragging, obMoved, obStart, obOrigin = false, false, nil, nil
+	local obDragging, obMoved = false, false
+	local obStart, obOrigin, obGoal = nil, nil, nil
 
 	openButton.InputBegan:Connect(function(input)
 		if not isPointer(input) then
@@ -925,8 +1270,10 @@ local function makeWindow(props)
 		end
 		obDragging = true
 		obMoved = false
-		obStart = input.Position
-		obOrigin = Vector2.new(openButton.AbsolutePosition.X, openButton.AbsolutePosition.Y)
+		obStart = Vector2.new(input.Position.X, input.Position.Y)
+		obOrigin = Vector2.new(openButton.Position.X.Offset, openButton.Position.Y.Offset)
+		obGoal = obOrigin
+		openButton.Position = UDim2.fromOffset(obOrigin.X, obOrigin.Y)
 		input.Changed:Connect(function()
 			if input.UserInputState == Enum.UserInputState.End then
 				obDragging = false
@@ -935,19 +1282,30 @@ local function makeWindow(props)
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if not obDragging or not isPointerMove(input) then
+		if not obDragging or not isPointerMove(input) or not obOrigin then
 			return
 		end
-		local delta = input.Position - obStart
+		local viewport = currentViewport()
+		local delta = Vector2.new(input.Position.X, input.Position.Y) - obStart
 		if math.abs(delta.X) > 6 or math.abs(delta.Y) > 6 then
 			obMoved = true
 		end
-		local viewport = currentViewport()
-		local halfW, halfH = openButton.AbsoluteSize.X / 2, openButton.AbsoluteSize.Y / 2
-		local newX = math.clamp(obOrigin.X + delta.X, halfW + 4, viewport.X - halfW - 4)
-		local newY = math.clamp(obOrigin.Y + delta.Y, halfH + 4, viewport.Y - halfH - 4)
-		openButton.Position = UDim2.fromOffset(newX + halfW, newY + halfH)
+		local half = openButton.AbsoluteSize / 2
+		obGoal = Vector2.new(
+			math.clamp(obOrigin.X + delta.X, half.X + 4, viewport.X - half.X - 4),
+			math.clamp(obOrigin.Y + delta.Y, half.Y + 4, viewport.Y - half.Y - 4)
+		)
 	end)
+
+	table.insert(win._connections, RunService.RenderStepped:Connect(function(dt)
+		if not obDragging or not obGoal then
+			return
+		end
+		local alpha = 1 - math.exp(-60 * math.min(dt, 0.05))
+		local current = Vector2.new(openButton.Position.X.Offset, openButton.Position.Y.Offset)
+		local nextPos = current:Lerp(obGoal, alpha)
+		openButton.Position = UDim2.fromOffset(nextPos.X, nextPos.Y)
+	end))
 
 	openButton.MouseButton1Click:Connect(function()
 		if obMoved then
@@ -959,9 +1317,16 @@ local function makeWindow(props)
 	openButton.MouseEnter:Connect(function()
 		tween(openButton, { BackgroundColor3 = Lib.Theme.Surface3 }, 0.15)
 		openStroke.Color = Lib.Theme.Accent
+		if openIcon then
+			tween(openIcon, { ImageColor3 = Lib.Theme.Accent }, 0.15)
+		end
 	end)
 	openButton.MouseLeave:Connect(function()
 		tween(openButton, { BackgroundColor3 = Lib.Theme.Surface2 }, 0.15)
+		openStroke.Color = Lib.Theme.StrokeHover
+		if openIcon then
+			tween(openIcon, { ImageColor3 = Lib.Theme.Text }, 0.15)
+		end
 	end)
 
 	-- viewport changes -----------------------------------------------------
@@ -973,12 +1338,8 @@ local function makeWindow(props)
 			end
 			win._fitScale = uiScale()
 			scale.Scale = win._fitScale
-			local viewport = currentViewport()
-			local pos = root.AbsolutePosition + root.AbsoluteSize / 2
-			root.Position = UDim2.fromOffset(
-				math.clamp(pos.X, root.AbsoluteSize.X / 2, math.max(root.AbsoluteSize.X / 2, viewport.X - root.AbsoluteSize.X / 2)),
-				math.clamp(pos.Y, root.AbsoluteSize.Y / 2, math.max(root.AbsoluteSize.Y / 2, viewport.Y - root.AbsoluteSize.Y / 2))
-			)
+			local center = clampCenter(rootCenter())
+			root.Position = UDim2.fromOffset(center.X, center.Y)
 		end)
 	end
 
@@ -999,10 +1360,10 @@ local function makeWindow(props)
 		self.Root.Visible = true
 		setOpenButtonVisible(false)
 		self.Body.GroupTransparency = 1
-		self.Scale.Scale = self._fitScale * 0.965
-		tween(self.Body, { GroupTransparency = 0 }, 0.22, Enum.EasingStyle.Quad)
-		tween(self.Scale, { Scale = self._fitScale }, 0.34, Enum.EasingStyle.Back)
-		tween(self.Shadow, { ImageTransparency = 0.45 }, 0.28)
+		self.Scale.Scale = self._fitScale * 0.96
+		tween(self.Body, { GroupTransparency = 0 }, 0.24, Enum.EasingStyle.Quad)
+		tween(self.Scale, { Scale = self._fitScale }, 0.38, Enum.EasingStyle.Back)
+		tween(self.Shadow, { ImageTransparency = 0.45 }, 0.3)
 		tween(self.BodyStroke, { Transparency = 0.1 }, 0.3)
 	end
 
@@ -1015,22 +1376,25 @@ local function makeWindow(props)
 		tween(self.Scale, { Scale = self._fitScale * 0.94 }, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tween(self.Shadow, { ImageTransparency = 1 }, 0.18)
 		task.delay(0.2, function()
-			if not self._destroyed and not self.Open then
-				self.Root.Visible = false
+			if self._destroyed or self.Open then
+				return
+			end
+			self.Root.Visible = false
+			if not self._closing then
 				setOpenButtonVisible(true)
 			end
 		end)
 	end
 
 	function win:Show()
-		if self.Open then
+		if self.Open or self._destroyed then
 			return
 		end
 		self:_animateOpen()
 	end
 
 	function win:Hide()
-		if not self.Open then
+		if not self.Open or self._destroyed then
 			return
 		end
 		self:_animateClose()
@@ -1045,6 +1409,14 @@ local function makeWindow(props)
 		else
 			self:Hide()
 		end
+	end
+
+	-- collapse to the floating button, Spectre style
+	function win:Minimize(state)
+		if state == nil then
+			state = not self.Open
+		end
+		self:Toggle(not state)
 	end
 
 	-- flags ----------------------------------------------------------------
@@ -1113,15 +1485,34 @@ local function makeWindow(props)
 		corner(bar, 1)
 		bindAccent(bar, "BackgroundColor3")
 
-		local glyph = textLabel(button, {
-			Name = "Glyph",
-			Text = icon or "•",
-			TextSize = 13,
-			TextColor3 = Lib.Theme.Dim,
-			Position = UDim2.fromOffset(12, 0),
-			Size = UDim2.fromOffset(18, TOUCH and 36 or 30),
-			ZIndex = 7,
-		})
+		local iconAsset = Lib:GetIcon(icon or tab.Name)
+		local glyph
+		if iconAsset then
+			glyph = make("ImageLabel", {
+				Parent = button,
+				Name = "Glyph",
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Image = iconAsset,
+				ImageColor3 = Lib.Theme.Dim,
+				ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 12, 0.5, 0),
+				Size = UDim2.fromOffset(14, 14),
+				ZIndex = 7,
+			})
+			tab._iconIsImage = true
+		else
+			glyph = textLabel(button, {
+				Name = "Glyph",
+				Text = (type(icon) == "string" and icon ~= "" and icon) or "•",
+				TextSize = 13,
+				TextColor3 = Lib.Theme.Dim,
+				Position = UDim2.fromOffset(12, 0),
+				Size = UDim2.fromOffset(18, TOUCH and 36 or 30),
+				ZIndex = 7,
+			})
+		end
 		local label = textLabel(button, {
 			Name = "Label",
 			Text = tab.Name,
@@ -1218,7 +1609,11 @@ local function makeWindow(props)
 			other.Active = active
 			other.Button.BackgroundColor3 = Lib.Theme.Surface2
 			other.Label.TextColor3 = active and Lib.Theme.Text or Lib.Theme.SubText
-			other.Glyph.TextColor3 = active and Lib.Theme.Accent or Lib.Theme.Dim
+			if other._iconIsImage then
+				other.Glyph.ImageColor3 = active and Lib.Theme.Accent or Lib.Theme.Dim
+			else
+				other.Glyph.TextColor3 = active and Lib.Theme.Accent or Lib.Theme.Dim
+			end
 			other.Bar:TweenSize(
 				UDim2.fromOffset(2, active and 16 or 0),
 				Enum.EasingDirection.Out,
@@ -1239,26 +1634,33 @@ local function makeWindow(props)
 		self.ActiveTab = tab
 	end
 
-	function win:Minimize(state)
-		if state == nil then
-			state = not self._minimized
+	function win:Close()
+		if self._destroyed then
+			return
 		end
-		self._minimized = state
-		self.Sidebar.Visible = not state
-		self.Content.Visible = not state
-		if self.Footer then
-			self.Footer.Visible = not state
-		end
-		local target = state and UDim2.fromOffset(self._width, 46) or UDim2.fromOffset(self._width, self._height)
-		tween(self.Root, { Size = target }, 0.26, Enum.EasingStyle.Quint)
-		self.MinButton.Text = state and "+" or "–"
+		self._closing = true
+		self:_animateClose()
+		task.delay(0.24, function()
+			if not self._destroyed then
+				self:Destroy()
+			end
+		end)
 	end
+	win.Unload = win.Close
+	win.Exit = win.Close
 
 	function win:Destroy()
 		if self._destroyed then
 			return
 		end
 		self._destroyed = true
+		self.Open = false
+		for _, connection in ipairs(self._connections) do
+			pcall(function()
+				connection:Disconnect()
+			end)
+		end
+		self._connections = {}
 		for index, other in ipairs(Lib.Windows) do
 			if other == self then
 				table.remove(Lib.Windows, index)
@@ -1405,14 +1807,14 @@ local function makeWindow(props)
 
 	win.Keybind = props.Keybind or Enum.KeyCode.RightShift
 
-	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not self.Keybind then
+	table.insert(win._connections, UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or not win.Keybind or win._destroyed then
 			return
 		end
-		if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == self.Keybind then
-			self:Toggle()
+		if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == win.Keybind then
+			win:Toggle()
 		end
-	end)
+	end))
 
 	Lib.LastWindow = win
 	table.insert(Lib.Windows, win)
@@ -1456,7 +1858,7 @@ end
 -- sections
 -- ===========================================================================
 
-local function makeSection(tab, name, side)
+local function makeSection(tab, name, side, icon)
 	local win = tab.Window
 	side = (side == "Right" or side == "right" or side == 2) and "Right" or "Left"
 	tab._sideCounts[side] = tab._sideCounts[side] + 1
@@ -1465,6 +1867,7 @@ local function makeSection(tab, name, side)
 		Window = win,
 		Tab = tab,
 		Name = tostring(name or ""),
+		Icon = icon,
 		Side = side,
 		Entries = {},
 		_order = 0,
@@ -1499,14 +1902,31 @@ local function makeSection(tab, name, side)
 
 	local header
 	if section.Name ~= "" then
-		header = textLabel(frame, {
+		local headerRow = make("Frame", {
+			Parent = frame,
 			Name = "Header",
-			Text = section.Name,
-			Font = Enum.Font.GothamBold,
-			TextSize = 12,
-			TextColor3 = Lib.Theme.Text,
+			BackgroundTransparency = 1,
 			LayoutOrder = 0,
-			Size = UDim2.new(1, 0, 0, 15),
+			Size = UDim2.new(1, 0, 0, 16),
+			ZIndex = 7,
+		})
+		local shift = 0
+		local headerIcon = iconImage(headerRow, section.Icon or section.Name, 12, Lib.Theme.Accent, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 0, 0.5, 0),
+			ZIndex = 8,
+		})
+		if headerIcon then
+			shift = 18
+		end
+		header = textLabel(headerRow, {
+			Name = "Label",
+			Text = string.upper(section.Name),
+			Font = Enum.Font.GothamBold,
+			TextSize = 11,
+			TextColor3 = Lib.Theme.SubText,
+			Position = UDim2.fromOffset(shift, 0),
+			Size = UDim2.new(1, -shift, 1, 0),
 			ZIndex = 7,
 		})
 	end
@@ -1565,13 +1985,13 @@ local function fireCallback(fn, ...)
 	task.spawn(function()
 		local ok, err = pcall(fn, unpack(args, 1, #args))
 		if not ok then
-			warn("[OJBS] callback error: " .. tostring(err))
+			warn("[Spectre] callback error: " .. tostring(err))
 		end
 	end)
 end
 
 function TabProto:Section(name, side, icon)
-	return makeSection(self, name, side)
+	return makeSection(self, name, side, icon)
 end
 
 function TabProto:_default()
@@ -1633,13 +2053,23 @@ function SectionProto:Toggle(opts)
 
 	local row = rowFrame(self, ROW_H, title, true)
 
+	local shift = 0
+	local rowIcon = iconImage(row, opts.Icon, 13, Lib.Theme.SubText, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		ZIndex = 8,
+	})
+	if rowIcon then
+		shift = 19
+	end
+
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
 		TextSize = 12,
 		TextColor3 = Lib.Theme.Text,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, -(SWITCH_W + 12), 1, 0),
+		Position = UDim2.fromOffset(shift, 0),
+		Size = UDim2.new(1, -(SWITCH_W + 12 + shift), 1, 0),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 8,
 	})
@@ -1741,6 +2171,12 @@ function SectionProto:Button(opts)
 	corner(row, 6)
 	local rowStroke = stroke(row, Lib.Theme.Stroke, 1, 0.35)
 
+	local rowIcon = iconImage(row, opts.Icon, 13, Lib.Theme.SubText, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		ZIndex = 8,
+	})
+
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
@@ -1754,10 +2190,16 @@ function SectionProto:Button(opts)
 	row.MouseEnter:Connect(function()
 		tween(row, { BackgroundColor3 = Lib.Theme.Surface3 }, 0.1)
 		rowStroke.Color = Lib.Theme.StrokeHover
+		if rowIcon then
+			tween(rowIcon, { ImageColor3 = Lib.Theme.Text }, 0.12)
+		end
 	end)
 	row.MouseLeave:Connect(function()
 		tween(row, { BackgroundColor3 = Lib.Theme.Surface2 }, 0.1)
 		rowStroke.Color = Lib.Theme.Stroke
+		if rowIcon then
+			tween(rowIcon, { ImageColor3 = Lib.Theme.SubText }, 0.14)
+		end
 	end)
 	row.MouseButton1Click:Connect(function()
 		fireCallback(opts.Callback, nil)
@@ -2115,16 +2557,35 @@ function SectionProto:Dropdown(opts)
 		ZIndex = 9,
 	})
 
-	local chevron = textLabel(header, {
-		Name = "Chevron",
-		Text = "⌄",
-		TextSize = 13,
-		TextColor3 = Lib.Theme.Dim,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.new(1, -24, 0, 0),
-		Size = UDim2.fromOffset(20, 30),
-		ZIndex = 9,
-	})
+	local chevronAsset = Lib:GetIcon("chevron-down")
+	local chevron
+	if chevronAsset then
+		chevron = make("ImageLabel", {
+			Parent = header,
+			Name = "Chevron",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Image = chevronAsset,
+			ImageColor3 = Lib.Theme.Dim,
+			ScaleType = Enum.ScaleType.Fit,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(14, 14),
+			Rotation = 0,
+			ZIndex = 9,
+		})
+	else
+		chevron = textLabel(header, {
+			Name = "Chevron",
+			Text = "⌄",
+			TextSize = 13,
+			TextColor3 = Lib.Theme.Dim,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.new(1, -24, 0, 0),
+			Size = UDim2.fromOffset(20, 30),
+			ZIndex = 9,
+		})
+	end
 
 	local container = make("Frame", {
 		Parent = row,
@@ -2243,8 +2704,15 @@ function SectionProto:Dropdown(opts)
 	local function setExpanded(state)
 		expanded = state
 		container.Size = UDim2.new(1, 0, 0, state and listHeight() or 0)
-		chevron.Text = state and "⌃" or "⌄"
-		chevron.TextColor3 = state and Lib.Theme.Accent or Lib.Theme.Dim
+		if chevronAsset then
+			tween(chevron, {
+				Rotation = state and 180 or 0,
+				ImageColor3 = state and Lib.Theme.Accent or Lib.Theme.Dim,
+			}, 0.24, Enum.EasingStyle.Quint)
+		else
+			chevron.Text = state and "⌃" or "⌄"
+			chevron.TextColor3 = state and Lib.Theme.Accent or Lib.Theme.Dim
+		end
 		if state then
 			header.BackgroundColor3 = Lib.Theme.Surface3
 		else

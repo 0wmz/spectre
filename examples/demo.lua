@@ -4,7 +4,7 @@
 	Ejecuta esto despues de cargar Spectre.lua.
 ]]
 
-local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/ojbs-ui/main/Spectre.lua"))()
+local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua"))()
 
 Spectre:SetAccent(Color3.fromRGB(124, 92, 255))
 
@@ -17,7 +17,7 @@ local win = Spectre:CreateWindow({
 })
 
 --------------------------------------------------------------------- combat
-local combat = win:Tab("Combat", "⚔")
+local combat = win:Tab("Combat", "swords")
 local aim = combat:Section("Aim", "Left")
 local visuals = combat:Section("Visuals", "Right")
 
@@ -79,7 +79,7 @@ visuals:Dropdown({
 })
 
 ---------------------------------------------------------------------- misc
-local misc = win:Tab("Misc", "✦")
+local misc = win:Tab("Misc", "settings")
 local general = misc:Section("General", "Left")
 local about = misc:Section("About", "Right")
 

@@ -5,8 +5,8 @@
 ]]
 
 local MIRRORS = {
-	"https://raw.githubusercontent.com/0wmz/ojbs-ui/main/Spectre.lua",
-	"https://cdn.jsdelivr.net/gh/0wmz/ojbs-ui@main/Spectre.lua",
+	"https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua",
+	"https://cdn.jsdelivr.net/gh/0wmz/spectre@main/Spectre.lua",
 }
 
 local source

@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.6.0"
+Lib.Version = "1.7.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -936,7 +936,7 @@ local function makeWindow(props)
 		win:Close()
 	end)
 	local minBtn = iconButton("Minimize", "minus", TOUCH and -46 or -38, function()
-		win:Minimize()
+		win:Collapse()
 	end)
 	win.CloseButton = closeBtn
 	win.MinButton = minBtn
@@ -1062,7 +1062,7 @@ local function makeWindow(props)
 		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 		sideList.AutomaticCanvasSize = narrow and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
 		sideList.ScrollingDirection = narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
-		divider.Visible = not narrow
+		divider.Visible = not narrow and not win.Collapsed
 		content.Position = UDim2.fromOffset(narrow and 10 or 162, narrow and 98 or 52)
 		content.Size = narrow and UDim2.new(1, -20, 1, -132 - reserve) or UDim2.new(1, -174, 1, -88 - reserve)
 	end
@@ -1285,6 +1285,55 @@ local function makeWindow(props)
 			y = math.clamp(y, half.Y, screen.Y - half.Y)
 		end
 		return Vector2.new(x, y)
+	end
+
+	local grip = textButton(body, {
+		Name = "ResizeGrip", Text = "◢", TextSize = 15, TextColor3 = Lib.Theme.Dim,
+		AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(24, 24), ZIndex = 20,
+	})
+	gamePill.Position = UDim2.new(1, -30, 0.5, 0)
+	local glow = stroke(grip, Lib.Theme.Accent, 1, 1)
+	bindAccent(glow, "Color")
+	local resizeInput, startPoint, startCenter, startWidth, startHeight
+	grip.MouseEnter:Connect(function() tween(glow, { Transparency = 0.35 }, 0.15) end)
+	grip.MouseLeave:Connect(function()
+		if not resizeInput then tween(glow, { Transparency = 1 }, 0.18) end
+	end)
+	grip.InputBegan:Connect(function(input)
+		if not isPointer(input) or resizeInput then return end
+		resizeInput = input
+		startPoint, startCenter = input.Position, rootCenter()
+		startWidth, startHeight = win._width, win._height
+		tween(glow, { Transparency = 0 }, 0.12)
+	end)
+	table.insert(win._connections, UserInputService.InputChanged:Connect(function(input)
+		if not resizeInput or not win.Open or win.Collapsed then return end
+		if input ~= resizeInput and not (resizeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then return end
+		local factor, screen = scale.Scale, screenSize()
+		local dx, dy = input.Position.X - startPoint.X, input.Position.Y - startPoint.Y
+		local left, top = startCenter.X - startWidth * factor / 2, startCenter.Y - startHeight * factor / 2
+		local maxW, maxH = math.max(1, (screen.X - left) / factor), math.max(1, (screen.Y - top) / factor)
+		win._width = math.clamp(startWidth + dx / factor, math.min(480, maxW), maxW)
+		win._height = math.clamp(startHeight + dy / factor, math.min(300, maxH), maxH)
+		root.Size = UDim2.fromOffset(win._width, win._height)
+		root.Position = UDim2.fromOffset(left + win._width * factor / 2, top + win._height * factor / 2)
+	end))
+	table.insert(win._connections, UserInputService.InputEnded:Connect(function(input)
+		if input == resizeInput or (resizeInput and resizeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1) then
+			resizeInput = nil
+			tween(glow, { Transparency = 1 }, 0.18)
+		end
+	end))
+
+	function win:Collapse(state)
+		if state == nil then state = not self.Collapsed end
+		self.Collapsed = state
+		resizeInput = nil
+		for _, panel in ipairs({ sidebar, content, footer, grip }) do panel.Visible = not state end
+		divider.Visible = not state and currentViewport().X >= 700
+		local height = state and 46 or self._height
+		tween(root, { Size = UDim2.fromOffset(self._width, height) }, 0.22, Enum.EasingStyle.Quint)
 	end
 
 	local dragging = false
@@ -2776,7 +2825,7 @@ function SectionProto:Dropdown(opts)
 	local function listHeight()
 		local visible = 0
 		for _, item in ipairs(itemRows) do
-			if item.Visible then
+			if item.Button.Visible then
 				visible = visible + 1
 			end
 		end
@@ -2846,7 +2895,6 @@ function SectionProto:Dropdown(opts)
 			BackgroundTransparency = 1,
 			ZIndex = 10,
 		})
-		item.Option = option
 
 		local check = make("Frame", {
 			Parent = item,
@@ -2887,9 +2935,7 @@ function SectionProto:Dropdown(opts)
 			ZIndex = 11,
 		})
 
-		item.Check = check
-		item.Tick = tick
-		item.Label = label
+
 		item.MouseEnter:Connect(function()
 			item.BackgroundTransparency = 0.85
 			item.BackgroundColor3 = Lib.Theme.Surface3
@@ -2908,14 +2954,14 @@ function SectionProto:Dropdown(opts)
 			end
 		end)
 
-		itemRows[#itemRows + 1] = item
+		itemRows[#itemRows + 1] = { Button = item, Option = option, Check = check, Tick = tick, Label = label }
 	end
 
 	if searchBox then
 		searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 			local query = string.lower(searchBox.Text)
 			for _, item in ipairs(itemRows) do
-				item.Visible = query == ""
+				item.Button.Visible = query == ""
 					or string.find(string.lower(item.Option), query, 1, true) ~= nil
 			end
 			if expanded then

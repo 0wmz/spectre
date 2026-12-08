@@ -29,3 +29,13 @@ settings:Section("Color de interfaz", "Left"):Colorpicker({
     Default = Spectre.Theme.Accent,
     Callback = function(color) win:SetAccent(color) end,
 })
+
+local navigation = home:Section("Navegación", "Right")
+navigation:Dropdown({
+    Name = "Abrir pestaña",
+    Options = { "Inicio", "Apariencia" },
+    Default = "Inicio",
+    Callback = function(value)
+        win:SelectTab(value == "Apariencia" and settings or home)
+    end,
+})

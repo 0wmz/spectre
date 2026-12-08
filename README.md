@@ -1,7 +1,7 @@
 # Spectre
 
 Librería de interfaz de un solo archivo para scripts de Roblox (executor).
-Tema grafito, cabecera con degradado, navegación animada, PC + móvil, botón flotante para volver a abrir la ventana y una placa abajo con el nombre del juego.
+Tema negro OLED, cabecera con degradado, navegación animada, PC + móvil, botón flotante para volver a abrir la ventana y una placa abajo con el nombre del juego.
 
 ```
 Spectre.lua        la librería completa (loadstring)
@@ -153,4 +153,4 @@ Cambiar `Theme.Background` antes de `CreateWindow` aplica el nuevo fondo a las v
 
 `Spectre.Touch` indica si se detectó una pantalla táctil. En móvil la ventana arranca más chica, los controles son más altos, el botón flotante más grande y todo se arrastra con el dedo.
 
-En pantallas de menos de 700 píxeles, las secciones se leen en una sola columna. Al girar el dispositivo, recuperan el lado configurado si hay espacio.
+En pantallas de menos de 700 píxeles, las pestañas forman una barra horizontal desplazable y las secciones se leen en una sola columna. Al girar el dispositivo, recuperan el lado configurado si hay espacio.

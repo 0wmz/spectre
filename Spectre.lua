@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.4.0"
+Lib.Version = "1.5.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -44,16 +44,16 @@ Lib.Touch   = TOUCH
 -- pure black base, near-black surfaces
 Lib.Theme = {
 	Background  = Color3.fromRGB(0, 0, 0),
-	Surface     = Color3.fromRGB(23, 26, 38),
-	Surface2    = Color3.fromRGB(33, 38, 54),
-	Surface3    = Color3.fromRGB(43, 50, 69),
-	Stroke      = Color3.fromRGB(60, 68, 88),
+	Surface     = Color3.fromRGB(12, 12, 14),
+	Surface2    = Color3.fromRGB(23, 23, 26),
+	Surface3    = Color3.fromRGB(39, 39, 44),
+	Stroke      = Color3.fromRGB(55, 55, 62),
 	StrokeHover = Color3.fromRGB(58, 58, 64),
-	Accent      = Color3.fromRGB(124, 92, 255),
+	Accent      = Color3.fromRGB(161, 137, 255),
 	AccentDark  = Color3.fromRGB(16, 12, 28),
 	Text        = Color3.fromRGB(240, 240, 245),
 	SubText     = Color3.fromRGB(181, 187, 206),
-	Dim         = Color3.fromRGB(98, 98, 110),
+	Dim         = Color3.fromRGB(139, 139, 149),
 	Success     = Color3.fromRGB(92, 204, 150),
 	Warning     = Color3.fromRGB(232, 178, 96),
 	Error       = Color3.fromRGB(236, 104, 112),
@@ -844,7 +844,7 @@ local function makeWindow(props)
 	corner(topbar, 10)
 	make("UIGradient", {
 		Parent = topbar,
-		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(144, 153, 182)),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(44, 44, 48)),
 	})
 
 	local logo = make("Frame", {
@@ -1024,7 +1024,7 @@ local function makeWindow(props)
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ZIndex = 5,
 	})
-	make("UIListLayout", {
+	local tabLayout = make("UIListLayout", {
 		Parent = sideList,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 4),
@@ -1042,7 +1042,7 @@ local function makeWindow(props)
 	})
 	win.Content = content
 
-	make("Frame", {
+	local divider = make("Frame", {
 		Parent = body,
 		Name = "Divider",
 		BackgroundColor3 = Lib.Theme.Stroke,
@@ -1052,6 +1052,19 @@ local function makeWindow(props)
 		Size = UDim2.new(0, 1, 1, -74),
 		ZIndex = 4,
 	})
+
+	local function layoutNavigation()
+		local narrow = currentViewport().X < 700
+		sidebar.Position = UDim2.fromOffset(10, narrow and 50 or 52)
+		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 140, 1, -86)
+		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+		sideList.AutomaticCanvasSize = narrow and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
+		sideList.ScrollingDirection = narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
+		divider.Visible = not narrow
+		content.Position = UDim2.fromOffset(narrow and 10 or 162, narrow and 98 or 52)
+		content.Size = narrow and UDim2.new(1, -20, 1, -132) or UDim2.new(1, -174, 1, -88)
+	end
+	layoutNavigation()
 
 	-- footer ---------------------------------------------------------------
 	local footer = make("Frame", {
@@ -1356,6 +1369,7 @@ local function makeWindow(props)
 			end
 			win._fitScale = uiScale(win._width, win._height)
 			scale.Scale = win._fitScale
+			layoutNavigation()
 			for _, tab in ipairs(win.Tabs) do tab:_layout() end
 			local center = clampCenter(rootCenter())
 			root.Position = UDim2.fromOffset(center.X, center.Y)
@@ -1587,6 +1601,7 @@ local function makeWindow(props)
 		}
 		function tab:_layout()
 			local compact = currentViewport().X < 700
+			button.Size = compact and UDim2.fromOffset(126, 36) or UDim2.new(1, -2, 0, TOUCH and 36 or 32)
 			self.Compact = compact
 			self.Columns.Right.Visible = not compact
 			self.Columns.Left.Size = UDim2.new(compact and 1 or 0.5, compact and 0 or -6, 1, 0)
@@ -1654,7 +1669,8 @@ local function makeWindow(props)
 			if active then
 				other.Page.Visible = true
 				other.Page.GroupTransparency = 1
-				other.Page.Position = UDim2.fromOffset(0, 6)
+				local direction = self.ActiveTab and tab.Order < self.ActiveTab.Order and -1 or 1
+				other.Page.Position = UDim2.fromOffset(direction * 12, 0)
 				tween(other.Page, { GroupTransparency = 0, Position = UDim2.fromOffset(0, 0) }, 0.26, Enum.EasingStyle.Quint)
 			else
 				other.Page.Visible = false
@@ -1914,7 +1930,7 @@ local function makeSection(tab, name, side, icon)
 		ClipsDescendants = false,
 		ZIndex = 6,
 	})
-	corner(frame, 8)
+	corner(frame, 12)
 	stroke(frame, Lib.Theme.Stroke, 1, 0.4)
 
 	make("UIListLayout", {
@@ -1937,7 +1953,7 @@ local function makeSection(tab, name, side, icon)
 			Name = "Header",
 			BackgroundTransparency = 1,
 			LayoutOrder = 0,
-			Size = UDim2.new(1, 0, 0, 16),
+			Size = UDim2.new(1, 0, 0, 22),
 			ZIndex = 7,
 		})
 		local shift = 0
@@ -1951,10 +1967,10 @@ local function makeSection(tab, name, side, icon)
 		end
 		header = textLabel(headerRow, {
 			Name = "Label",
-			Text = string.upper(section.Name),
+			Text = section.Name,
 			Font = Enum.Font.GothamBold,
-			TextSize = 11,
-			TextColor3 = Lib.Theme.SubText,
+			TextSize = 14,
+			TextColor3 = Lib.Theme.Text,
 			Position = UDim2.fromOffset(shift, 0),
 			Size = UDim2.new(1, -shift, 1, 0),
 			ZIndex = 7,

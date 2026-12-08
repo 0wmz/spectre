@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.11.0"
+Lib.Version = "1.11.1"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -479,6 +479,16 @@ local function currentViewport()
 		return camera.ViewportSize
 	end
 	return Vector2.new(1280, 720)
+end
+
+local function connectUntilDestroyed(owner, signal, callback)
+	local connection = signal:Connect(callback)
+	owner.Destroying:Connect(function() connection:Disconnect() end)
+end
+
+local function matchesPointer(start, input, mouseType)
+	return start == input or (start and start.UserInputType == Enum.UserInputType.MouseButton1
+		and input.UserInputType == mouseType)
 end
 
 local function isPointer(input)
@@ -1279,8 +1289,9 @@ local function makeWindow(props)
 		return Vector2.new(x, y)
 	end
 
-	local grip = textButton(root, {
-		Name = "ResizeGrip", Text = "", TextSize = 15, TextColor3 = Lib.Theme.Dim,
+	local grip = make("Frame", {
+		Parent = root, Name = "ResizeGrip", Active = true, Selectable = false,
+		BackgroundTransparency = 1, BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 4, 1, 4),
 		Size = UDim2.fromOffset(32, 32), ZIndex = 20,
 	})
@@ -1377,7 +1388,7 @@ local function makeWindow(props)
 		end)
 	end)
 
-	UserInputService.InputChanged:Connect(function(input)
+	connectUntilDestroyed(root, UserInputService.InputChanged, function(input)
 		if not dragging or not isPointerMove(input) or not dragOrigin then
 			return
 		end
@@ -1415,7 +1426,7 @@ local function makeWindow(props)
 		end)
 	end)
 
-	UserInputService.InputChanged:Connect(function(input)
+	connectUntilDestroyed(root, UserInputService.InputChanged, function(input)
 		if not obDragging or not isPointerMove(input) or not obOrigin then
 			return
 		end
@@ -1847,6 +1858,12 @@ local function makeWindow(props)
 				}
 			elseif typeof(value) == "EnumItem" then
 				payload[flag] = { __enum = value.Name }
+			elseif typeof(value) == "table" then
+				local options = {}
+				for _, option in ipairs(value) do
+					if typeof(option) == "string" then table.insert(options, option) end
+				end
+				payload[flag] = options
 			elseif typeof(value) == "number" or typeof(value) == "string" or typeof(value) == "boolean" then
 				payload[flag] = value
 			end
@@ -1872,7 +1889,7 @@ local function makeWindow(props)
 		self._saveQueued = true
 		task.delay(0.6, function()
 			self._saveQueued = false
-			if not self._destroyed then
+			if self._autosave and not self._destroyed then
 				self:SaveConfig()
 			end
 		end)
@@ -2129,6 +2146,14 @@ local function register(section, frame, title, setter, flag)
 	if flag and setter then
 		section.Window._setters[flag] = setter
 	end
+	frame.Destroying:Connect(function()
+		for _, entries in ipairs({ section.Entries, section.Window.Controls }) do
+			for i, existing in ipairs(entries) do
+				if existing == entry then table.remove(entries, i) break end
+			end
+		end
+		if flag and section.Window._setters[flag] == setter then section.Window._setters[flag] = nil end
+	end)
 	return entry
 end
 
@@ -2499,22 +2524,21 @@ function SectionProto:Slider(opts)
 	hit.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
+			if dragging then return end
+			dragging = input
 			moveTo(input.Position.X)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
+	connectUntilDestroyed(row, UserInputService.InputChanged, function(input)
 		if not dragging then
 			return
 		end
-		if input.UserInputType == Enum.UserInputType.MouseMovement
-			or input.UserInputType == Enum.UserInputType.Touch then
+		if matchesPointer(dragging, input, Enum.UserInputType.MouseMovement) then
 			moveTo(input.Position.X)
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch then
+	connectUntilDestroyed(row, UserInputService.InputEnded, function(input)
+		if matchesPointer(dragging, input, Enum.UserInputType.MouseButton1) then
 			dragging = false
 		end
 	end)
@@ -3022,7 +3046,7 @@ function SectionProto:Dropdown(opts)
 			header.BackgroundColor3 = Lib.Theme.Surface2
 		end
 	end)
-	UserInputService.InputBegan:Connect(function(input)
+	connectUntilDestroyed(row, UserInputService.InputBegan, function(input)
 		if not expanded then
 			return
 		end
@@ -3163,7 +3187,7 @@ function SectionProto:Keybind(opts)
 		set(nil)
 	end)
 
-	UserInputService.InputBegan:Connect(function(input, processed)
+	connectUntilDestroyed(row, UserInputService.InputBegan, function(input, processed)
 		if not listening then
 			return
 		end
@@ -3642,22 +3666,21 @@ function SectionProto:Colorpicker(opts)
 		target.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1
 				or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = true
+				if dragging then return end
+			dragging = input
 				onMove(input.Position)
 			end
 		end)
-		UserInputService.InputChanged:Connect(function(input)
+		connectUntilDestroyed(row, UserInputService.InputChanged, function(input)
 			if not dragging then
 				return
 			end
-			if input.UserInputType == Enum.UserInputType.MouseMovement
-				or input.UserInputType == Enum.UserInputType.Touch then
+			if matchesPointer(dragging, input, Enum.UserInputType.MouseMovement) then
 				onMove(input.Position)
 			end
 		end)
-		UserInputService.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch then
+		connectUntilDestroyed(row, UserInputService.InputEnded, function(input)
+			if matchesPointer(dragging, input, Enum.UserInputType.MouseButton1) then
 				dragging = false
 			end
 		end)

@@ -40,6 +40,22 @@ sec:Toggle({ Name = "Aimbot", Flag = "aimbot", Default = false, Callback = funct
 La ventana se arrastra desde la barra superior. `RightShift` la oculta/muestra.
 Al ocultarla aparece el botón flotante `◈`, que se puede arrastrar y reabre la UI.
 
+## Probar
+
+En el executor, una línea:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/test/selftest.lua"))()
+```
+
+Corre 15 checks (controles, flags, iconos, minimizar, cerrar), imprime `PASS/FAIL` en la consola y deja abierta la ventana demo con el muro de iconos.
+
+Solo el demo, sin checks:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/examples/demo.lua"))()
+```
+
 ## Ventana
 
 | Método | Qué hace |

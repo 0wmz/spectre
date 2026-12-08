@@ -36,23 +36,23 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.3.0"
+Lib.Version = "1.4.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
 
 -- pure black base, near-black surfaces
 Lib.Theme = {
-	Background  = Color3.fromRGB(0, 0, 0),
-	Surface     = Color3.fromRGB(10, 10, 11),
-	Surface2    = Color3.fromRGB(15, 15, 17),
-	Surface3    = Color3.fromRGB(23, 23, 26),
-	Stroke      = Color3.fromRGB(34, 34, 38),
+	Background  = Color3.fromRGB(13, 15, 23),
+	Surface     = Color3.fromRGB(23, 26, 38),
+	Surface2    = Color3.fromRGB(33, 38, 54),
+	Surface3    = Color3.fromRGB(43, 50, 69),
+	Stroke      = Color3.fromRGB(60, 68, 88),
 	StrokeHover = Color3.fromRGB(58, 58, 64),
 	Accent      = Color3.fromRGB(124, 92, 255),
 	AccentDark  = Color3.fromRGB(16, 12, 28),
 	Text        = Color3.fromRGB(240, 240, 245),
-	SubText     = Color3.fromRGB(146, 146, 158),
+	SubText     = Color3.fromRGB(181, 187, 206),
 	Dim         = Color3.fromRGB(98, 98, 110),
 	Success     = Color3.fromRGB(92, 204, 150),
 	Warning     = Color3.fromRGB(232, 178, 96),
@@ -464,13 +464,10 @@ local function currentViewport()
 	return Vector2.new(1280, 720)
 end
 
-local function uiScale()
+local function uiScale(width, height)
 	local viewport = currentViewport()
-	local scale = math.min(viewport.X / 1366, viewport.Y / 768)
-	if TOUCH then
-		scale = math.min(scale, 0.92)
-	end
-	return math.clamp(scale, 0.62, 1.12)
+	local fit = math.min((viewport.X - 16) / width, (viewport.Y - 16) / height)
+	return math.max(0.01, math.min(fit, TOUCH and 1 or 1.12))
 end
 
 local function isPointer(input)
@@ -694,7 +691,7 @@ function Lib:Notify(options)
 		end)
 	end
 
-	close.MouseButton1Click:Connect(dismiss)
+	close.Activated:Connect(dismiss)
 	tween(bar, { Size = UDim2.new(0, 0, 0, 2) }, math.max(duration, 0.5), Enum.EasingStyle.Linear)
 
 	if duration > 0 then
@@ -828,7 +825,7 @@ local function makeWindow(props)
 	local bodyStroke = stroke(body, Lib.Theme.Stroke, 1, 0.1)
 	win.BodyStroke = bodyStroke
 
-	local scale = make("UIScale", { Parent = root, Scale = uiScale() })
+	local scale = make("UIScale", { Parent = root, Scale = uiScale(win._width, win._height) })
 	win.Scale = scale
 	win._fitScale = scale.Scale
 
@@ -841,6 +838,14 @@ local function makeWindow(props)
 		ZIndex = 5,
 	})
 	win.Topbar = topbar
+	topbar.BackgroundColor3 = Lib.Theme.Surface2
+	topbar.BackgroundTransparency = 0
+	topbar.BorderSizePixel = 0
+	corner(topbar, 10)
+	make("UIGradient", {
+		Parent = topbar,
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(144, 153, 182)),
+	})
 
 	local logo = make("Frame", {
 		Parent = topbar,
@@ -923,7 +928,7 @@ local function makeWindow(props)
 			tween(btn, { BackgroundTransparency = 1 }, 0.14)
 			paint(Lib.Theme.SubText)
 		end)
-		btn.MouseButton1Click:Connect(onClick)
+		btn.Activated:Connect(onClick)
 		return btn
 	end
 
@@ -1320,7 +1325,7 @@ local function makeWindow(props)
 		openButton.Position = UDim2.fromOffset(nextPos.X, nextPos.Y)
 	end))
 
-	openButton.MouseButton1Click:Connect(function()
+	openButton.Activated:Connect(function()
 		if obMoved then
 			obMoved = false
 			return
@@ -1345,15 +1350,16 @@ local function makeWindow(props)
 	-- viewport changes -----------------------------------------------------
 	local camera = workspace.CurrentCamera
 	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		table.insert(win._connections, camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 			if win._destroyed then
 				return
 			end
-			win._fitScale = uiScale()
+			win._fitScale = uiScale(win._width, win._height)
 			scale.Scale = win._fitScale
+			for _, tab in ipairs(win.Tabs) do tab:_layout() end
 			local center = clampCenter(rootCenter())
 			root.Position = UDim2.fromOffset(center.X, center.Y)
-		end)
+		end))
 	end
 
 	-- open / close ---------------------------------------------------------
@@ -1498,7 +1504,7 @@ local function makeWindow(props)
 		corner(bar, 1)
 		bindAccent(bar, "BackgroundColor3")
 
-		local iconAsset = Lib:GetIcon(icon or tab.Name)
+		local iconAsset = Lib:GetIcon(icon) or Lib:GetIcon(tab.Name) or Lib:GetIcon("list")
 		local glyph
 		if iconAsset then
 			glyph = make("ImageLabel", {
@@ -1579,6 +1585,17 @@ local function makeWindow(props)
 			Left = column(0, 0),
 			Right = column(0.5, 6),
 		}
+		function tab:_layout()
+			local compact = currentViewport().X < 700
+			self.Compact = compact
+			self.Columns.Right.Visible = not compact
+			self.Columns.Left.Size = UDim2.new(compact and 1 or 0.5, compact and 0 or -6, 1, 0)
+			for index, section in ipairs(self.Sections) do
+				section.Frame.Parent = self.Columns[compact and "Left" or section.Side]
+				section.Frame.LayoutOrder = index
+			end
+		end
+		tab:_layout()
 		tab.Page = page
 		tab.Button = button
 		tab.Bar = bar
@@ -1590,17 +1607,17 @@ local function makeWindow(props)
 			if tab.Active then
 				return
 			end
-			button.BackgroundTransparency = 0.55
+			tween(button, { BackgroundTransparency = 0.55 }, 0.12)
 			label.TextColor3 = Lib.Theme.Text
 		end)
 		button.MouseLeave:Connect(function()
 			if tab.Active then
 				return
 			end
-			button.BackgroundTransparency = 1
+			tween(button, { BackgroundTransparency = 1 }, 0.16)
 			label.TextColor3 = Lib.Theme.SubText
 		end)
-		button.MouseButton1Click:Connect(function()
+		button.Activated:Connect(function()
 			self:SelectTab(tab)
 		end)
 
@@ -1887,13 +1904,13 @@ local function makeSection(tab, name, side, icon)
 	}, { __index = SectionProto })
 
 	local frame = make("Frame", {
-		Parent = tab.Columns[side],
+		Parent = tab.Columns[tab.Compact and "Left" or side],
 		Name = section.Name ~= "" and section.Name or "Section",
 		BackgroundColor3 = Lib.Theme.Surface,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, -2, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = tab._sideCounts[side],
+		LayoutOrder = #tab.Sections + 1,
 		ClipsDescendants = false,
 		ZIndex = 6,
 	})
@@ -2152,7 +2169,7 @@ function SectionProto:Toggle(opts)
 	row.MouseLeave:Connect(function()
 		tween(row, { BackgroundTransparency = 1 }, 0.1)
 	end)
-	row.MouseButton1Click:Connect(function()
+	row.Activated:Connect(function()
 		set(not value)
 	end)
 
@@ -2214,7 +2231,7 @@ function SectionProto:Button(opts)
 			tween(rowIcon, { ImageColor3 = Lib.Theme.SubText }, 0.14)
 		end
 	end)
-	row.MouseButton1Click:Connect(function()
+	row.Activated:Connect(function()
 		fireCallback(opts.Callback, nil)
 	end)
 
@@ -2827,7 +2844,7 @@ function SectionProto:Dropdown(opts)
 		item.MouseLeave:Connect(function()
 			item.BackgroundTransparency = 1
 		end)
-		item.MouseButton1Click:Connect(function()
+		item.Activated:Connect(function()
 			if multi then
 				selectedMulti[option] = not selectedMulti[option] or nil
 				commit()
@@ -2854,7 +2871,7 @@ function SectionProto:Dropdown(opts)
 		end)
 	end
 
-	header.MouseButton1Click:Connect(function()
+	header.Activated:Connect(function()
 		setExpanded(not expanded)
 	end)
 	header.MouseEnter:Connect(function()
@@ -3000,7 +3017,7 @@ function SectionProto:Keybind(opts)
 		end
 	end
 
-	keyButton.MouseButton1Click:Connect(function()
+	keyButton.Activated:Connect(function()
 		listening = true
 		render()
 	end)
@@ -3528,7 +3545,7 @@ function SectionProto:Colorpicker(opts)
 		end)
 	end
 
-	header.MouseButton1Click:Connect(function()
+	header.Activated:Connect(function()
 		setOpen(not open)
 	end)
 

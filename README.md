@@ -1,7 +1,7 @@
 # Spectre
 
 Librería de interfaz de un solo archivo para scripts de Roblox (executor).
-Tema negro puro, animaciones fluidas, PC + móvil, botón flotante para volver a abrir la ventana y una placa abajo con el nombre del juego.
+Tema grafito, cabecera con degradado, navegación animada, PC + móvil, botón flotante para volver a abrir la ventana y una placa abajo con el nombre del juego.
 
 ```
 Spectre.lua        la librería completa (loadstring)
@@ -30,7 +30,7 @@ local win = Spectre:CreateWindow({
     GameName = "Blox Fruits",   -- placa del footer
 })
 
-local tab = win:Tab("Combat", "⚔")
+local tab = win:Tab("Combat", "sword")
 local sec = tab:Section("Aim", "Left")     -- "Left" o "Right"
 local sec2 = tab:Section("Visuals", "Right")
 
@@ -38,7 +38,7 @@ sec:Toggle({ Name = "Aimbot", Flag = "aimbot", Default = false, Callback = funct
 ```
 
 La ventana se arrastra desde la barra superior. `RightShift` la oculta/muestra.
-Al ocultarla aparece el botón flotante `◈`, que se puede arrastrar y reabre la UI.
+Al ocultarla aparece el botón flotante, que se puede arrastrar y reabre la UI.
 
 ## Probar
 
@@ -152,3 +152,5 @@ Cambiar `Theme.Background` antes de `CreateWindow` aplica el nuevo fondo a las v
 ## Móvil
 
 `Spectre.Touch` indica si se detectó una pantalla táctil. En móvil la ventana arranca más chica, los controles son más altos, el botón flotante más grande y todo se arrastra con el dedo.
+
+En pantallas de menos de 700 píxeles, las secciones se leen en una sola columna. Al girar el dispositivo, recuperan el lado configurado si hay espacio.

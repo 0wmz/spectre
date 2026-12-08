@@ -25,7 +25,17 @@ function store.Save(name, encoded)
 	profiles[name] = encoded
 	return true
 end
-function store.Load(name) return profiles[name] end
+function store.Load(name)
+    local raw = profiles[name]
+    if not raw then return nil end
+    local http = game:GetService("HttpService")
+    local data = http:JSONDecode(raw)
+    if data.Theme == "Christmas" then
+        data.Theme = "Black"
+        return http:JSONEncode(data)
+    end
+    return raw
+end
 if backend then
 	local ok, data = pcall(backend.InvokeServer, backend, "list")
 	if ok and type(data) == "table" then profiles = data end
@@ -39,7 +49,6 @@ local win = Spectre:CreateWindow({
 })
 
 local home = win:Tab("Home", "house")
-local controls, alerts, window
 local feed = Instance.new("ScrollingFrame")
 feed.Name = "Dashboard"
 feed.Size = UDim2.fromScale(1,1)
@@ -60,14 +69,14 @@ local function card(name,height,order)
     panel.Name = name
     panel.Size = UDim2.new(1,-6,0,height)
     panel.BackgroundColor3 = Color3.fromRGB(17,19,24)
-    panel.BackgroundTransparency = 0.17
+    panel.BackgroundTransparency = 0.47
     panel.BorderSizePixel = 0
     panel.LayoutOrder = order
     panel.ZIndex = 9
     panel.Parent = feed
     Instance.new("UICorner",panel).CornerRadius = UDim.new(0,14)
     local border = Instance.new("UIStroke",panel)
-    border.Color = Color3.fromRGB(112,122,140)
+    border.Color = Color3.fromRGB(112,174,140)
     border.Transparency = 0.77
     return panel
 end
@@ -98,7 +107,7 @@ local function picture(parent,url,size)
 end
 local hero = card("Player",116,1)
 local wash = Instance.new("UIGradient",hero)
-hero.BackgroundColor3 = Color3.fromRGB(44,48,58)
+hero.BackgroundColor3 = Color3.fromRGB(24,27,33)
 wash.Color = ColorSequence.new(Color3.fromRGB(110,124,148),Color3.fromRGB(215,222,235))
 caption(hero,"WELCOME BACK",13,20,13,UDim2.new(1,-122,0,0),22,false)
 caption(hero,player.DisplayName,32,18,36,UDim2.new(1,-124,0,0),42,true)
@@ -107,7 +116,7 @@ local avatar = picture(hero,"rbxthumb://type=AvatarBust&id="..player.UserId.."&w
 avatar.AnchorPoint = Vector2.new(1,1)
 avatar.Position = UDim2.new(1,-10,1,0)
 
-local metrics = card("LivePerformance",184,2)
+local metrics = card("LivePerformance",234,2)
 local function metric(title,x,y,w)
     local width = UDim2.new(w,-12,0,0)
     local key = caption(metrics,title,13,0,y,width,18,false)
@@ -119,54 +128,94 @@ end
 local fpsLabel = metric("FRAME RATE",0,10,0.5)
 local pingLabel = metric("NETWORK PING",0.51,10,0.49)
 pingLabel.TextColor3 = Color3.fromRGB(153,220,199)
-local playersLabel = metric("PLAYERS",0,122,0.33)
-local timeLabel = metric("SESSION",0.34,122,0.32)
-local capacity = metric("CAPACITY",0.68,122,0.32)
+local playersLabel = metric("PLAYERS",0,174,0.33)
+local timeLabel = metric("SESSION",0.34,174,0.32)
+local capacity = metric("CAPACITY",0.68,174,0.32)
 capacity.Text = tostring(game.Players.MaxPlayers)
+local good = Color3.fromRGB(114,224,176)
+local fair = Color3.fromRGB(249,198,110)
+local poor = Color3.fromRGB(252,129,138)
+local function fpsColor(value)
+    if value >= 55 then return good end
+    if value >= 30 then return fair end
+    return poor
+end
 local graph = Instance.new("Frame")
 graph.Name = "FrameHistory"
-graph.Position = UDim2.fromOffset(16,70)
-graph.Size = UDim2.new(1,-32,0,42)
 graph.BackgroundTransparency = 1
+graph.Position = UDim2.fromOffset(48,85)
+graph.Size = UDim2.new(1,-68,0,54)
 graph.Parent = metrics
-local bars, samples = {}, {}
-for i=1,32 do
-    local bar = Instance.new("Frame")
-    bar.AnchorPoint = Vector2.new(0,1)
-    bar.Position = UDim2.fromScale((i-1)/32,1)
-    bar.Size = UDim2.new(1/32,-2,0,2)
-    bar.BackgroundTransparency = 0.32
-    bar.BorderSizePixel = 0
-    bar.ZIndex = 11
-    bar.Parent = graph
-    Instance.new("UICorner",bar).CornerRadius = UDim.new(0,3)
-    bars[i],samples[i] = bar,0
+local ceilingLabel
+for _,level in ipairs({0,0.5,1}) do
+    local rule = Instance.new("Frame")
+    rule.Size = UDim2.new(1,0,0,1)
+    rule.Position = UDim2.fromScale(0,level)
+    rule.BorderSizePixel = 0
+    rule.BackgroundColor3 = Color3.fromRGB(187,198,205)
+    rule.BackgroundTransparency = 0.82
+    rule.ZIndex = 10
+    rule.Parent = graph
+    if level ~= 0.5 then
+        local label = caption(graph,level == 0 and "60" or "0",12,-34,0,UDim2.fromOffset(30,0),16,false)
+        label.AnchorPoint = Vector2.new(0,0.5)
+        label.Position = UDim2.new(0,-34,level,0)
+        if level == 0 then ceilingLabel = label end
+    end
 end
+caption(graph,"30s ago",12,0,58,UDim2.fromScale(0.5,0),18,false)
+local nowLabel = caption(graph,"Now",12,0,58,UDim2.fromScale(0.5,0),18,false)
+nowLabel.Position = UDim2.new(0.5,0,0,58)
+nowLabel.TextXAlignment = Enum.TextXAlignment.Right
+local segments, samples = {}, {}
+local function traceMark(name)
+    local mark = Instance.new("Frame")
+    mark.Name = name
+    mark.AnchorPoint = Vector2.new(0.5,0.5)
+    mark.BorderSizePixel = 0
+    mark.ZIndex = 12
+    mark.Visible = false
+    mark.Parent = graph
+    return mark
+end
+for i=1,30 do segments[i] = traceMark("Segment") end
+local tip = traceMark("CurrentSample")
+tip.Size = UDim2.fromOffset(7,7)
+Instance.new("UICorner",tip).CornerRadius = UDim.new(1,0)
+local function drawHistory()
+    local latest = samples[#samples]
+    if not latest then return end
+    local maximum = 60
+    for _,sample in ipairs(samples) do maximum = math.max(maximum,math.ceil(sample.fps/30)*30) end
+    ceilingLabel.Text = tostring(maximum)
+    local size = graph.AbsoluteSize
+    local previous
+    for i,sample in ipairs(samples) do
+        local point = Vector2.new(size.X*(1-(latest.time-sample.time)/30),size.Y*(1-sample.fps/maximum))
+        if previous then
+            local delta = point-previous
+            local line = segments[i-1]
+            line.BackgroundColor3 = fpsColor(sample.fps)
+            line.Position = UDim2.fromOffset((point.X+previous.X)/2,(point.Y+previous.Y)/2)
+            line.Size = UDim2.fromOffset(delta.Magnitude+0.5,2)
+            line.Rotation = math.deg(math.atan2(delta.Y,delta.X))
+            line.Visible = true
+        end
+        previous = point
+    end
+    for i=math.max(1,#samples),#segments do segments[i].Visible = false end
+    tip.Position = UDim2.fromOffset(previous.X,previous.Y)
+    tip.BackgroundColor3 = fpsColor(latest.fps)
+    tip.Visible = true
+end
+graph:GetPropertyChangedSignal("AbsoluteSize"):Connect(drawHistory)
 local place = card("Experience",84,3)
 local icon = picture(place,game.GameId == 0 and Spectre:GetIcon("gamepad") or "rbxthumb://type=GameIcon&id="..game.GameId.."&w=150&h=150",52)
 icon.Position = UDim2.fromOffset(14,16)
 Instance.new("UICorner",icon).CornerRadius = UDim.new(0,10)
 local placeName = caption(place,win.GameName or "Local place",22,78,12,UDim2.new(1,-90,0,0),32,true)
 caption(place,"Place ID  "..game.PlaceId,15,78,48,UDim2.new(1,-90,0,0),24,false)
-local shortcuts = card("QuickLinks",70,4)
-local function shortcut(title,index,action)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1/3,-8,1,-12)
-    b.Position = UDim2.new((index-1)/3,4,0,6)
-    b.Text = title
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 15
-    b.TextColor3 = Color3.fromRGB(238,241,246)
-    b.BackgroundColor3 = Color3.fromRGB(52,58,70)
-    b.BackgroundTransparency = 0.55
-    b.ZIndex = 11
-    b.Parent = shortcuts
-    Instance.new("UICorner",b).CornerRadius = UDim.new(0,10)
-    b.Activated:Connect(action)
-end
-shortcut("Controls",1,function() win:SelectTab(controls) end)
-shortcut("Alerts",2,function() win:SelectTab(alerts) end)
-shortcut("Settings",3,function() win:SelectTab(window) end)
+place.Visible = game.PlaceId > 0
 local frames, elapsed, started = 0,0,os.clock()
 local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(dt)
     frames,elapsed = frames+1,elapsed+dt
@@ -180,16 +229,22 @@ local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(d
     local seconds = math.floor(os.clock()-started)
     timeLabel.Text = string.format("%d:%02d",math.floor(seconds/60),seconds%60)
     placeName.Text = win.GameName or "Local place"
-    table.remove(samples,1)
-    table.insert(samples,fps)
-    local peak = math.max(60,table.unpack(samples))
-    for i,bar in ipairs(bars) do
-        bar.BackgroundColor3 = Spectre.Theme.Accent:Lerp(Color3.fromRGB(130,180,165),0.45)
-        bar:TweenSize(UDim2.new(1/32,-2,0,math.max(2,math.round(42*samples[i]/peak))),Enum.EasingDirection.Out,Enum.EasingStyle.Quad,0.42,true)
+    fpsLabel.TextColor3 = fpsColor(fps)
+    if ok then
+        local ms = ping*1000
+        pingLabel.TextColor3 = ms < 90 and good or ms < 180 and fair or poor
+    else
+        pingLabel.TextColor3 = Color3.fromRGB(190,198,211)
     end
+    local now = os.clock()
+    while samples[1] and (now-samples[1].time > 30 or #samples >= 31) do table.remove(samples,1) end
+    table.insert(samples,{time=now,fps=fps})
+    drawHistory()
+    tip.BackgroundTransparency = 0.55
+    game:GetService("TweenService"):Create(tip,TweenInfo.new(0.32),{BackgroundTransparency=0}):Play()
 end)
 win.Gui.Destroying:Connect(function() heartbeat:Disconnect() end)
-controls = win:Tab("Controls", "sliders")
+local controls = win:Tab("Controls", "sliders")
 local choices = controls:Section("Selection", "Left", "list")
 local result = choices:Label({ Name = "Current selection", Value = "Head" })
 choices:Dropdown({
@@ -204,11 +259,11 @@ choices:Dropdown({
 local appearance = controls:Section("Appearance", "Right", "palette")
 appearance:Toggle({ Name = "Player card", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
 appearance:Toggle({ Name = "Background blur", Default = true, Callback = function(on) win:SetBlur(on) end })
-appearance:Dropdown({ Name = "Theme", Options = { "Black", "Graphite", "Plum", "Tide", "Pine", "Ember", "Christmas" }, Default = "Black", Callback = function(name) Spectre:SetTheme(name) end })
+appearance:Dropdown({ Name = "Theme", Options = { "Black", "Graphite", "Plum", "Tide", "Pine", "Ember" }, Default = "Black", Callback = function(name) Spectre:SetTheme(name) end })
 appearance:Colorpicker({ Name = "Accent color", Default = Spectre.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
 appearance:Input({ Name = "Game name", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
 
-alerts = win:Tab("Notifications", "bell")
+local alerts = win:Tab("Notifications", "bell")
 local composer = alerts:Section("Compose", "Left")
 local kind = "info"
 local duration = 3
@@ -227,7 +282,7 @@ stress:Button({ Name = "Send 12 notifications", Callback = function()
     for i = 1, 12 do Spectre:Notify({ Title = "Event " .. i, Text = "Capacity test", Duration = duration }) end
 end })
 
-window = win:Tab("Window", "settings")
+local window = win:Tab("Window", "settings")
 local nav = window:Section("Navigation", "Left")
 nav:Keybind({ Name = "Window shortcut", Default = Enum.KeyCode.RightShift, Callback = function(k) win:SetToggleKey(k) end })
 nav:Button({ Name = "Collapse to title bar", Callback = function() win:Collapse(true) end })

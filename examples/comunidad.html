@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Comunidad · Spectre</title>
+<title>Community · Spectre</title>
 <style>
 :root{color-scheme:dark;font:16px system-ui;background:#09090b;color:#eeeef0}
 body{min-height:95vh;display:grid;place-items:center;margin:0}
@@ -14,17 +14,17 @@ button,a{border:0;cursor:pointer;background:#ededf0;color:#19191b;text-decoratio
 button.secondary{background:#303035;color:white}section{margin:1rem 0}img{width:56px;height:56px;border-radius:15px;object-fit:cover}
 nav{display:flex;gap:.5rem;flex-wrap:wrap}p{line-height:1.5}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #b7d4ef}
 </style>
-<main><h1>Comunidad de Spectre</h1>
-<form id="form"><label for="invite">Invitación de Discord</label><input id="invite" required placeholder="https://discord.gg/…" autocomplete="off"><button>Ver servidor</button></form>
+<main><h1>Spectre community</h1>
+<form id="form"><label for="invite">Discord invite</label><input id="invite" required placeholder="https://discord.gg/…" autocomplete="off"><button>View server</button></form>
 <p id="status" role="status"></p>
 <section id="card" hidden><img id="icon" alt="" hidden><h2 id="guild"></h2><p id="counts"></p>
-<nav><a id="join" target="_blank" rel="noopener noreferrer">Abrir Discord</a><button class="secondary" id="copy">Copiar enlace</button></nav></section></main>
+<nav><a id="join" target="_blank" rel="noopener noreferrer">Open Discord</a><button class="secondary" id="copy">Copy invite</button></nav></section></main>
 <script>
 const el = id => document.getElementById(id);
 let revision = 0;
 function inviteCode(value) {
   const match = value.trim().match(/^(?:https?:\/\/)?(?:discord\.gg\/|(?:www\.)?discord\.com\/invite\/)([\w-]+)\/?(?:[?#].*)?$/i);
-  if (!match) throw Error("Ingresá una invitación de discord.gg o discord.com/invite.");
+  if (!match) throw Error("Enter a discord.gg or discord.com/invite link.");
   return match[1];
 }
 el("invite").oninput = () => { revision++; el("card").hidden = true; el("status").textContent = ""; };
@@ -34,16 +34,16 @@ async function loadInvite(event) {
   el("card").hidden = true;
   try {
     const code = inviteCode(el("invite").value);
-    el("status").textContent = "Consultando Discord…";
+    el("status").textContent = "Looking up server…";
     const response = await fetch("https://discord.com/api/v10/invites/" + encodeURIComponent(code) + "?with_counts=true");
-    if (!response.ok) throw Error(response.status === 404 ? "La invitación venció o no existe." : "Discord no pudo responder. Intentá de nuevo.");
+    if (!response.ok) throw Error(response.status === 404 ? "This invite is invalid or expired." : "Discord could not respond. Try again.");
     const data = await response.json();
     if (request !== revision) return;
-    if (!data.guild) throw Error("Esta invitación no corresponde a un servidor.");
+    if (!data.guild) throw Error("This invite does not belong to a server.");
     const server = data.guild;
     el("guild").textContent = server.name;
-    const format = n => Number.isInteger(n) ? n.toLocaleString("es") : "Sin datos";
-    el("counts").textContent = format(data.approximate_presence_count) + " en línea · " + format(data.approximate_member_count) + " miembros (aprox.)";
+    const format = n => Number.isInteger(n) ? n.toLocaleString("en") : "Unavailable";
+    el("counts").textContent = format(data.approximate_presence_count) + " online · " + format(data.approximate_member_count) + " members (approx.)";
     el("icon").hidden = !server.icon;
     if (server.icon) el("icon").src = "https://cdn.discordapp.com/icons/" + encodeURIComponent(server.id) + "/" + encodeURIComponent(server.icon) + ".png?size=128";
     el("icon").onerror = () => { el("icon").hidden = true; };
@@ -54,8 +54,8 @@ async function loadInvite(event) {
 }
 el("form").onsubmit = loadInvite;
 el("copy").onclick = async () => {
-  try { await navigator.clipboard.writeText(el("join").href); el("status").textContent = "Enlace copiado."; }
-  catch { el("invite").value = el("join").href; el("invite").select(); el("status").textContent = "Enlace seleccionado. Usá la opción Copiar de tu dispositivo."; }
+  try { await navigator.clipboard.writeText(el("join").href); el("status").textContent = "Invite copied."; }
+  catch { el("invite").value = el("join").href; el("invite").select(); el("status").textContent = "Invite selected. Use your device's copy command."; }
 };
 const initial = new URLSearchParams(location.search).get("invite");
 if (initial) { el("invite").value = initial; loadInvite(); }

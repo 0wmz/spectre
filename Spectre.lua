@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.15.0"
+Lib.Version = "1.16.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -306,8 +306,11 @@ end
 
 local palettes = {
 	Black = { Lib.Theme.Background, Lib.Theme.Surface, Lib.Theme.Surface2, Lib.Theme.Surface3, Lib.Theme.Stroke, Lib.Theme.Accent },
-	Grafito = { Color3.fromRGB(16,18,21), Color3.fromRGB(25,28,32), Color3.fromRGB(35,39,45), Color3.fromRGB(49,55,62), Color3.fromRGB(74,82,92), Color3.fromRGB(179,213,223) },
-	Ciruela = { Color3.fromRGB(19,14,21), Color3.fromRGB(30,23,33), Color3.fromRGB(42,32,46), Color3.fromRGB(59,45,65), Color3.fromRGB(82,65,88), Color3.fromRGB(227,185,212) },
+	Graphite = { Color3.fromRGB(16,18,21), Color3.fromRGB(25,28,32), Color3.fromRGB(35,39,45), Color3.fromRGB(49,55,62), Color3.fromRGB(74,82,92), Color3.fromRGB(179,213,223) },
+	Plum = { Color3.fromRGB(19,14,21), Color3.fromRGB(30,23,33), Color3.fromRGB(42,32,46), Color3.fromRGB(59,45,65), Color3.fromRGB(82,65,88), Color3.fromRGB(227,185,212) },
+	Ember = { Color3.fromRGB(21,15,12), Color3.fromRGB(36,26,21), Color3.fromRGB(52,37,28), Color3.fromRGB(72,52,40), Color3.fromRGB(98,71,55), Color3.fromRGB(234,194,158) },
+	Pine = { Color3.fromRGB(10,17,14), Color3.fromRGB(21,34,27), Color3.fromRGB(32,48,39), Color3.fromRGB(48,70,58), Color3.fromRGB(72,98,83), Color3.fromRGB(187,213,182) },
+	Tide = { Color3.fromRGB(6,18,25), Color3.fromRGB(16,34,42), Color3.fromRGB(25,50,59), Color3.fromRGB(37,70,80), Color3.fromRGB(55,98,107), Color3.fromRGB(162,221,220) },
 }
 local paletteKeys = { "Background", "Surface", "Surface2", "Surface3", "Stroke", "Accent" }
 local surfaces = {}
@@ -320,6 +323,7 @@ local function bindSurface(inst, prop, key)
 	surfaces[inst][prop] = key
 end
 function Lib:SetTheme(name)
+	name = ({ Grafito = "Graphite", Ciruela = "Plum" })[name] or name
 	local palette = palettes[name]
 	if not palette then return false end
 	for index, key in ipairs(paletteKeys) do Lib.Theme[key] = palette[index] end
@@ -346,6 +350,9 @@ local function make(class, props)
 				end
 			end
 		end
+	end
+	if props and type(props.BackgroundColor3) == "string" and props.BackgroundTransparency == nil then
+		inst.BackgroundTransparency = 0.30
 	end
 	if parent then
 		inst.Parent = parent
@@ -802,7 +809,7 @@ local function detectGameName()
 			return name
 		end
 	end
-	return RunService:IsStudio() and "Lugar local" or "Roblox"
+	return RunService:IsStudio() and "Local place" or "Roblox"
 end
 
 local TWO_COLUMN_WIDTH = 744
@@ -884,7 +891,7 @@ local function makeWindow(props)
 		GroupTransparency = 0,
 		ZIndex = 1,
 	})
-	body.BackgroundTransparency = 0.13
+	body.BackgroundTransparency = 0.21
 	local blur = make("BlurEffect", { Name = "SpectreBlur", Size = 0, Parent = game:GetService("Lighting") })
 	local blurEnabled = props.Blur ~= false
 	local function updateBlur()
@@ -914,7 +921,7 @@ local function makeWindow(props)
 	})
 	win.Topbar = topbar
 	bindSurface(topbar, "BackgroundColor3", "Surface2")
-	topbar.BackgroundTransparency = 0
+	topbar.BackgroundTransparency = 0.25
 	topbar.BorderSizePixel = 0
 	corner(topbar, 10)
 	make("UIGradient", {
@@ -1046,7 +1053,7 @@ local function makeWindow(props)
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextColor3 = Lib.Theme.Text,
-		PlaceholderText = "Buscar",
+		PlaceholderText = "Search",
 		PlaceholderColor3 = Lib.Theme.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Position = UDim2.fromOffset(26, 0),
@@ -1159,7 +1166,7 @@ local function makeWindow(props)
 	})
 	corner(avatar, 17)
 	textLabel(card, {
-		Text = player and (player.DisplayName or player.Name) or "Jugador", Font = Enum.Font.GothamBold,
+		Text = player and (player.DisplayName or player.Name) or "Player", Font = Enum.Font.GothamBold,
 		Position = UDim2.fromOffset(44, 4), Size = UDim2.new(1, -44, 0, 18),
 		TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8,
 	})
@@ -1282,6 +1289,11 @@ local function makeWindow(props)
 	end
 
 	-- reopen button --------------------------------------------------------
+	local capsuleTextWidth = 60
+	local measured, bounds = pcall(function()
+		return TextService:GetTextSize(win.Title, 14, Enum.Font.GothamBold, Vector2.new(1024, 24))
+	end)
+	if measured and bounds then capsuleTextWidth = math.clamp(math.ceil(bounds.X), 24, 106) end
 	local openButton = textButton(win.Gui, {
 		Name = "Spectre_OpenButton",
 		Text = "",
@@ -1289,7 +1301,7 @@ local function makeWindow(props)
 		BackgroundTransparency = 0.09,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, 96),
-		Size = UDim2.fromOffset(156, TOUCH and 44 or 36),
+		Size = UDim2.fromOffset(capsuleTextWidth + 59, TOUCH and 46 or 42),
 		Visible = false,
 		ZIndex = 50,
 	})
@@ -1694,7 +1706,7 @@ local function makeWindow(props)
 
 	-- flags ----------------------------------------------------------------
 	local results = make("Frame", {
-		Parent = body, Name = "SearchResults", BackgroundColor3 = "Surface2",
+		Parent = body, Name = "SearchResults", BackgroundColor3 = "Surface2", BackgroundTransparency = 0.10,
 		BorderSizePixel = 0, Visible = false, ClipsDescendants = true, ZIndex = 30,
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, TOUCH and -82 or -70, 0, 42),
 	})
@@ -1721,7 +1733,7 @@ local function makeWindow(props)
 	local function highlight(index)
 		selected = index
 		for i, suggestion in ipairs(suggestions) do
-			suggestion.button.BackgroundTransparency = i == selected and 0 or 1
+			suggestion.button.BackgroundTransparency = i == selected and 0.43 or 1
 		end
 	end
 	function win:_filter(query)
@@ -1748,7 +1760,7 @@ local function makeWindow(props)
 		local count = math.min(#matches, 4, math.max(1, math.floor((win._height - 60) / height)))
 		results.Size = UDim2.new(0, math.min(292, math.max(1, win._width - 100)), 0, math.max(count, 1) * height + 8)
 		if count == 0 then
-			textLabel(results, { Text = "Sin coincidencias", Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1,-24,1,0), ZIndex = 31 })
+			textLabel(results, { Text = "No matches", Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1,-24,1,0), ZIndex = 31 })
 		end
 		for index = 1, count do
 			local entry = matches[index].entry
@@ -2232,7 +2244,7 @@ local function makeSection(tab, name, side, icon)
 		Parent = tab.Columns[tab.Compact and "Left" or side],
 		Name = section.Name ~= "" and section.Name or "Section",
 		BackgroundColor3 = "Surface",
-		BackgroundTransparency = 0.08,
+		BackgroundTransparency = 0.29,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, -2, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -2538,8 +2550,8 @@ function SectionProto:Button(opts)
 	opts = opts or {}
 	local title = opts.Name or opts.Text or "Button"
 	local row = rowFrame(self, ROW_H, title, true)
-	row.BackgroundColor3 = Lib.Theme.Surface2
-	row.BackgroundTransparency = 0
+	bindSurface(row, "BackgroundColor3", "Surface2")
+	row.BackgroundTransparency = 0.46
 	corner(row, 6)
 	local rowStroke = stroke(row, Lib.Theme.Stroke, 1, 0.35)
 
@@ -2901,7 +2913,7 @@ function SectionProto:Dropdown(opts)
 		Text = "",
 		Size = UDim2.new(1, 0, 0, headerHeight),
 		BackgroundColor3 = "Surface2",
-		BackgroundTransparency = 0,
+		BackgroundTransparency = 0.36,
 		LayoutOrder = 1,
 		ZIndex = 8,
 	})
@@ -2976,6 +2988,7 @@ function SectionProto:Dropdown(opts)
 		Parent = container,
 		Name = "Panel",
 		BackgroundColor3 = "Surface2",
+		BackgroundTransparency = 0.22,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 8,
@@ -3314,7 +3327,7 @@ function SectionProto:Keybind(opts)
 		Name = "Key",
 		Text = "",
 		BackgroundColor3 = "Surface2",
-		BackgroundTransparency = 0,
+		BackgroundTransparency = 0.36,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
 		Size = UDim2.fromOffset(TOUCH and 88 or 78, TOUCH and 28 or 22),
@@ -3486,11 +3499,11 @@ function SectionProto:Paragraph(opts)
 	local body = textLabel(row, {
 		Name = "Body",
 		Text = content,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = opts.Color or Lib.Theme.SubText,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Position = UDim2.fromOffset(0, title and 18 or 0),
+		Position = UDim2.fromOffset(0, title and 24 or 0),
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ZIndex = 8,
@@ -3834,8 +3847,8 @@ function SectionProto:Colorpicker(opts)
 	end
 
 	local presets = {
-		{ "Blanco", Color3.new(1, 1, 1) }, { "Negro", Color3.new(0, 0, 0) },
-		{ "Lavanda", Color3.fromRGB(161, 137, 255) }, { "Menta", Color3.fromRGB(100, 223, 181) },
+		{ "White", Color3.new(1, 1, 1) }, { "Black", Color3.new(0, 0, 0) },
+		{ "Lavender", Color3.fromRGB(161, 137, 255) }, { "Mint", Color3.fromRGB(100, 223, 181) },
 	}
 	for index, preset in ipairs(presets) do
 		local tile = textButton(panel, {

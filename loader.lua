@@ -22,18 +22,18 @@ for _, url in ipairs(MIRRORS) do
 end
 
 if not source then
-	error("[Spectre] no se pudo descargar la libreria")
+	error("[Spectre] could not download the library")
 end
 
 local Spectre = loadstring(source)()
 if typeof(Spectre) ~= "table" then
-	error("[Spectre] la libreria no devolvio una tabla")
+	error("[Spectre] the library did not return a table")
 end
 
 local win = Spectre:CreateWindow({
 	Title    = "Spectre",
 	Subtitle = "v" .. Spectre.Version,
-	GameName = "Tu Juego",        -- placa del footer
+	GameName = "Your game",        -- placa del footer
 	ConfigName = "default",       -- opcional: guarda/carga ajustes
 	Autosave = false,
 })
@@ -42,18 +42,18 @@ local tab = win:Tab("Main", "◈")
 local sec = tab:Section("General")
 
 sec:Button({
-	Name = "Notificacion de prueba",
+	Name = "Test notification",
 	Callback = function()
-		Spectre:Notify({ Title = "Spectre", Text = "UI cargada", Type = "success", Duration = 4 })
+		Spectre:Notify({ Title = "Spectre", Text = "UI loaded", Type = "success", Duration = 4 })
 	end,
 })
 
 sec:Toggle({
-	Name = "Ejemplo",
+	Name = "Example",
 	Flag = "demo",
 	Default = true,
 	Callback = function(state)
-		print("ejemplo:", state)
+		print("example:", state)
 	end,
 })
 

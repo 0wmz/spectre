@@ -1,61 +1,61 @@
 local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua"))()
 local win = Spectre:CreateWindow({
-    Title = "Spectre", Subtitle = "Galería de controles · " .. Spectre.Version,
+    Title = "Spectre", Subtitle = "Control gallery · " .. Spectre.Version,
     PlayerCard = true, ConfigName = "spectre-gallery",
 })
 
-local controls = win:Tab("Controles", "sliders")
-local choices = controls:Section("Selección", "Left", "list")
-local result = choices:Label({ Name = "Selección actual", Value = "Head" })
+local controls = win:Tab("Controls", "sliders")
+local choices = controls:Section("Selection", "Left", "list")
+local result = choices:Label({ Name = "Current selection", Value = "Head" })
 choices:Dropdown({
     Name = "Hitbox", Options = { "Head", "Torso", "Nearest" }, Default = "Head",
     Callback = function(choice) result.SetValue(choice) end,
 })
 choices:Dropdown({
-    Name = "Capas", Multi = true, Search = true,
-    Options = { "Fondo", "Bordes", "Iconos", "Texto", "Sombras", "Indicadores" },
-    Callback = function(items) result.SetValue(tostring(#items) .. " capas") end,
+    Name = "Layers", Multi = true, Search = true,
+    Options = { "Background", "Borders", "Icons", "Text", "Shadows", "Indicators" },
+    Callback = function(items) result.SetValue(tostring(#items) .. " layers") end,
 })
-local appearance = controls:Section("Apariencia", "Right", "palette")
-appearance:Toggle({ Name = "Tarjeta de jugador", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
-appearance:Toggle({ Name = "Desenfoque de fondo", Default = true, Callback = function(on) win:SetBlur(on) end })
-appearance:Dropdown({ Name = "Tema", Options = { "Black", "Grafito", "Ciruela" }, Default = "Black", Callback = function(name) Spectre:SetTheme(name) end })
-appearance:Colorpicker({ Name = "Color de acento", Default = Spectre.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
-appearance:Input({ Name = "Nombre del juego", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
+local appearance = controls:Section("Appearance", "Right", "palette")
+appearance:Toggle({ Name = "Player card", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
+appearance:Toggle({ Name = "Background blur", Default = true, Callback = function(on) win:SetBlur(on) end })
+appearance:Dropdown({ Name = "Theme", Options = { "Black", "Graphite", "Plum", "Tide", "Pine", "Ember" }, Default = "Black", Callback = function(name) Spectre:SetTheme(name) end })
+appearance:Colorpicker({ Name = "Accent color", Default = Spectre.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
+appearance:Input({ Name = "Game name", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
 
-local alerts = win:Tab("Avisos", "bell")
-local composer = alerts:Section("Crear aviso", "Left")
+local alerts = win:Tab("Notifications", "bell")
+local composer = alerts:Section("Compose", "Left")
 local kind = "info"
 local duration = 3
-composer:Dropdown({ Name = "Tipo", Options = { "info", "success", "warning", "error" }, Callback = function(v) kind = v end })
-composer:Slider({ Name = "Duración", Min = 1, Max = 10, Step = 1, Default = 3, Suffix = " s", Callback = function(v) duration = v end })
-composer:Button({ Name = "Mostrar aviso", Callback = function()
-    Spectre:Notify({ Title = "Vista previa", Type = kind, Text = "Duración: " .. duration .. " s", Duration = duration })
+composer:Dropdown({ Name = "Type", Options = { "info", "success", "warning", "error" }, Callback = function(v) kind = v end })
+composer:Slider({ Name = "Duration", Min = 1, Max = 10, Step = 1, Default = 3, Suffix = " s", Callback = function(v) duration = v end })
+composer:Button({ Name = "Show notification", Callback = function()
+    Spectre:Notify({ Title = "Preview", Type = kind, Text = "Duration: " .. duration .. " s", Duration = duration })
 end })
-local stress = alerts:Section("Clics rápidos", "Right")
-stress:Button({ Name = "Alternar 30 veces", Callback = function()
+local stress = alerts:Section("Rapid clicks", "Right")
+stress:Button({ Name = "Toggle 30 times", Callback = function()
     for i = 1, 30 do
-        Spectre:Notify({ Title = "Interruptor", Text = i % 2 == 0 and "Desactivado" or "Activado", Duration = duration })
+        Spectre:Notify({ Title = "Switch", Text = i % 2 == 0 and "Off" or "On", Duration = duration })
     end
 end })
-stress:Button({ Name = "Enviar 12 avisos distintos", Callback = function()
-    for i = 1, 12 do Spectre:Notify({ Title = "Evento " .. i, Text = "Prueba de capacidad", Duration = duration }) end
+stress:Button({ Name = "Send 12 notifications", Callback = function()
+    for i = 1, 12 do Spectre:Notify({ Title = "Event " .. i, Text = "Capacity test", Duration = duration }) end
 end })
 
-local window = win:Tab("Ventana", "settings")
-local nav = window:Section("Navegación", "Left")
-nav:Keybind({ Name = "Atajo de ventana", Default = Enum.KeyCode.RightShift, Callback = function(k) win:SetToggleKey(k) end })
-nav:Button({ Name = "Plegar a la cabecera", Callback = function() win:Collapse(true) end })
-nav:Button({ Name = "Ocultar al botón flotante", Callback = function() win:Hide() end })
+local window = win:Tab("Window", "settings")
+local nav = window:Section("Navigation", "Left")
+nav:Keybind({ Name = "Window shortcut", Default = Enum.KeyCode.RightShift, Callback = function(k) win:SetToggleKey(k) end })
+nav:Button({ Name = "Collapse to title bar", Callback = function() win:Collapse(true) end })
+nav:Button({ Name = "Minimize to pill", Callback = function() win:Hide() end })
 nav:Divider()
-nav:Paragraph({ Title = "Probar la ventana", Text = "Arrastrá la cabecera para moverla y la esquina inferior derecha para ajustar el tamaño. Buscá controles por nombre en la barra superior." })
-local config = window:Section("Configuración", "Right")
-config:Toggle({ Name = "Guardado automático", Callback = function(on) win:SetAutosave(on, "spectre-gallery") end })
+nav:Paragraph({ Title = "Window controls", Text = "Drag the title bar to move. Drag the lower corner to resize. Search by control name." })
+local config = window:Section("Settings", "Right")
+config:Toggle({ Name = "Autosave", Callback = function(on) win:SetAutosave(on, "spectre-gallery") end })
 local function configResult(ok, success)
-    Spectre:Notify({ Title = "Configuración", Text = ok and success or "Almacenamiento no disponible o archivo ausente.", Type = ok and "success" or "warning" })
+    Spectre:Notify({ Title = "Settings", Text = ok and success or "Storage unavailable or file missing.", Type = ok and "success" or "warning" })
 end
-config:Button({ Name = "Guardar", Callback = function() configResult(win:SaveConfig("spectre-gallery"), "Guardada") end })
-config:Button({ Name = "Cargar", Callback = function() configResult(win:LoadConfig("spectre-gallery"), "Cargada") end })
+config:Button({ Name = "Save", Callback = function() configResult(win:SaveConfig("spectre-gallery"), "Saved") end })
+config:Button({ Name = "Load", Callback = function() configResult(win:LoadConfig("spectre-gallery"), "Loaded") end })
 config:Space(6)
-config:Label({ Name = "Versión", Value = Spectre.Version })
+config:Label({ Name = "Version", Value = Spectre.Version })
 win:SelectTab(controls)

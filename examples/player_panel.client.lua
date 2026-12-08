@@ -105,13 +105,14 @@ local function picture(parent,url,size)
     img.Parent = parent
     return img
 end
-local hero = card("Player",116,1)
+local hero = card("Player",142,1)
 local wash = Instance.new("UIGradient",hero)
 hero.BackgroundColor3 = Color3.fromRGB(24,27,33)
 wash.Color = ColorSequence.new(Color3.fromRGB(110,124,148),Color3.fromRGB(215,222,235))
 caption(hero,"WELCOME BACK",13,20,13,UDim2.new(1,-122,0,0),22,false)
 caption(hero,player.DisplayName,32,18,36,UDim2.new(1,-124,0,0),42,true)
 caption(hero,"@"..player.Name,16,20,80,UDim2.new(1,-120,0,0),22,false)
+caption(hero,"Runtime  "..Spectre:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false)
 local avatar = picture(hero,"rbxthumb://type=AvatarBust&id="..player.UserId.."&w=150&h=150",100)
 avatar.AnchorPoint = Vector2.new(1,1)
 avatar.Position = UDim2.new(1,-10,1,0)
@@ -259,6 +260,7 @@ choices:Dropdown({
 local appearance = controls:Section("Appearance", "Right", "palette")
 appearance:Toggle({ Name = "Player card", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
 appearance:Toggle({ Name = "Background blur", Default = true, Callback = function(on) win:SetBlur(on) end })
+appearance:Dropdown({ Name = "Blur scope", Options = {"Full screen", "Window only"}, Default = "Full screen", Callback = function(scope) win:SetBlurScope(scope) end })
 appearance:Dropdown({ Name = "Theme", Options = { "Black", "Graphite", "Plum", "Tide", "Pine", "Ember" }, Default = "Black", Callback = function(name) Spectre:SetTheme(name) end })
 appearance:Colorpicker({ Name = "Accent color", Default = Spectre.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
 appearance:Input({ Name = "Game name", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
@@ -291,7 +293,7 @@ nav:Button({Name="Center window", Callback=function() win:Center() end})
 nav:Divider()
 nav:Paragraph({ Title = "Window controls", Text = "Drag the title bar to move. Drag the lower corner to resize. Search by control name." })
 local config = window:Section("Settings", "Right")
-local fields = {"Theme","Accent color","Background blur","Player card","Game name","Layers","Window shortcut","Duration","Type"}
+local fields = {"Theme","Accent color","Background blur","Blur scope","Player card","Game name","Layers","Window shortcut","Duration","Type"}
 local function selectFields(list)
 	win.ProfileFields = {}
 	for _,name in ipairs(list) do win.ProfileFields[name] = true end
@@ -317,6 +319,7 @@ local function loadProfile(name)
 	local saved=game:GetService("HttpService"):JSONDecode(profiles[name])
 	if saved.Theme then Spectre:SetTheme(win.Flags.Theme) end
 	if saved["Accent color"] then win:SetAccent(win.Flags["Accent color"]) end
+	if saved["Blur scope"] then win:SetBlurScope(win.Flags["Blur scope"]) end
 	if saved["Background blur"]~=nil then win:SetBlur(win.Flags["Background blur"]) end
 	if saved["Player card"]~=nil then win:SetPlayerCard(win.Flags["Player card"]) end
 	if saved["Game name"] then win:SetGameName(win.Flags["Game name"]) end

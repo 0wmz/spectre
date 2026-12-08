@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.19.0"
+Lib.Version = "1.20.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -802,6 +802,60 @@ end
 
 local TWO_COLUMN_WIDTH = 744
 
+-- Project a camera-local glass pane onto the window. No game parts are modified.
+local function windowBlur(body)
+    local pane = Instance.new("Part")
+    pane.Name = "SpectreWindowGlass"
+    pane.Anchored = true
+    pane.CanCollide = false
+    pane.CanTouch = false
+    pane.CanQuery = false
+    pane.CastShadow = false
+    pane.Material = Enum.Material.Glass
+    pane.Transparency = 0.999
+    local focus = Instance.new("DepthOfFieldEffect")
+    focus.Name = "SpectreWindowFocus"
+    focus.FocusDistance = 1.5
+    focus.InFocusRadius = 0.3
+    focus.NearIntensity = 1
+    focus.FarIntensity = 0
+    local function align()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local origin = body.AbsolutePosition
+        local extent = body.AbsoluteSize
+        local depth = math.max(0.45, -camera.NearPlaneZ + 0.08)
+        local function atPlane(point)
+            local ray = camera:ScreenPointToRay(point.X, point.Y)
+            local direction = camera.CFrame:VectorToObjectSpace(ray.Direction)
+            return direction * (-depth / direction.Z)
+        end
+        local tl = atPlane(origin)
+        local br = atPlane(origin + extent)
+        pane.Size = Vector3.new(math.max(0.001,br.X-tl.X),math.max(0.001,tl.Y-br.Y),0.01)
+        pane.CFrame = camera.CFrame * CFrame.new((tl+br)/2)
+        pane.Parent = camera
+        focus.Parent = camera
+    end
+    align()
+    local connection = RunService.RenderStepped:Connect(align)
+    return function()
+        connection:Disconnect()
+        pane:Destroy()
+        focus:Destroy()
+    end
+end
+
+function Lib:GetRuntimeName()
+    local identify = identifyexecutor or getexecutorname
+    if type(identify) == "function" then
+        local ok, name = pcall(identify)
+        if ok and type(name) == "string" and name:match("%S") then return name end
+    end
+    if RunService:IsStudio() then return "Roblox Studio" end
+    return "Roblox client"
+end
+
 local function makeWindow(props)
 	props = props or {}
 
@@ -883,8 +937,23 @@ local function makeWindow(props)
 	body.BackgroundTransparency = 0.36
 	local blur = make("BlurEffect", { Name = "SpectreBlur", Size = 0, Parent = game:GetService("Lighting") })
 	local blurEnabled = props.Blur ~= false
+	local scope = props.BlurScope == "Window only" and "Window only" or "Full screen"
+	local stopWindowBlur
 	local function updateBlur()
-		tween(blur, { Size = blurEnabled and win.Open and not win.Collapsed and 16 or 0 }, 0.22)
+		local active = blurEnabled and win.Open and not win.Collapsed
+		tween(blur, {Size = active and scope == "Full screen" and 16 or 0}, 0.22)
+		if active and scope == "Window only" then
+			if not stopWindowBlur then stopWindowBlur = windowBlur(body) end
+		elseif stopWindowBlur then
+			stopWindowBlur()
+			stopWindowBlur = nil
+		end
+	end
+	function win:SetBlurScope(value)
+		if value ~= "Full screen" and value ~= "Window only" then return false end
+		scope = value
+		updateBlur()
+		return true
 	end
 	function win:SetBlur(enabled)
 		blurEnabled = enabled ~= false
@@ -2039,6 +2108,7 @@ local function makeWindow(props)
 			return
 		end
 		self._destroyed = true
+		if stopWindowBlur then stopWindowBlur() end
 		blur:Destroy()
 		self.Open = false
 		for _, connection in ipairs(self._connections) do

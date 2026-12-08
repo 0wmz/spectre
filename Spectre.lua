@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.7.0"
+Lib.Version = "1.8.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -553,6 +553,8 @@ end
 local notifyGui
 local notifyHolder
 local notifyOrder = 0
+local notices = {}
+local noticeClock
 
 local NOTIFY_COLORS = {
 	info    = "Accent",
@@ -588,117 +590,92 @@ local function ensureNotify()
 	})
 end
 
-function Lib:Notify(options)
-	if typeof(options) == "string" then
-		options = { Title = options }
-	end
-	options = options or {}
-
-	local title = options.Title or options.title or "Notice"
-	local body = options.Text or options.text or options.Description or ""
-	local duration = tonumber(options.Duration or options.duration or 4) or 4
-	local kind = string.lower(tostring(options.Type or options.type or "info"))
-	local color = Lib.Theme[NOTIFY_COLORS[kind] or "Accent"] or Lib.Theme.Accent
-
-	ensureNotify()
-	notifyOrder = notifyOrder + 1
-
-	local card = make("CanvasGroup", {
-		Parent = notifyHolder,
-		Name = "Notify",
-		LayoutOrder = notifyOrder,
-		Size = UDim2.new(1, 0, 0, body ~= "" and 68 or 52),
-		BackgroundColor3 = Lib.Theme.Surface2,
-		BackgroundTransparency = 0.04,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		GroupTransparency = 1,
-	})
-	corner(card, 9)
-	local cardStroke = stroke(card, Lib.Theme.Stroke, 1, 0.2)
-
-	make("Frame", {
-		Parent = card,
-		Name = "AccentBar",
-		BackgroundColor3 = color,
-		BorderSizePixel = 0,
-		Size = UDim2.new(0, 3, 1, -16),
-		Position = UDim2.new(0, 0, 0, 8),
-	})
-
-	textLabel(card, {
-		Name = "Title",
-		Text = title,
-		Font = Enum.Font.GothamBold,
-		TextSize = 13,
-		TextColor3 = Lib.Theme.Text,
-		Position = UDim2.new(0, 14, 0, 10),
-		Size = UDim2.new(1, -48, 0, 16),
-	})
-
-	if body ~= "" then
-		textLabel(card, {
-			Name = "Body",
-			Text = body,
-			TextSize = 12,
-			TextColor3 = Lib.Theme.SubText,
-			TextWrapped = true,
-			TextYAlignment = Enum.TextYAlignment.Top,
-			Position = UDim2.new(0, 14, 0, 28),
-			Size = UDim2.new(1, -30, 0, 32),
-		})
-	end
-
-	local close = textButton(card, {
-		Name = "Dismiss",
-		Text = "×",
-		TextSize = 16,
-		TextColor3 = Lib.Theme.Dim,
-		Size = UDim2.new(0, 24, 0, 24),
-		Position = UDim2.new(1, -28, 0, 6),
-		ZIndex = 3,
-	})
-	close.MouseEnter:Connect(function()
-		tween(close, { TextColor3 = Lib.Theme.Text }, 0.1)
-	end)
-	close.MouseLeave:Connect(function()
-		tween(close, { TextColor3 = Lib.Theme.Dim }, 0.12)
-	end)
-
-	local bar = make("Frame", {
-		Parent = card,
-		Name = "Timer",
-		BackgroundColor3 = color,
-		BackgroundTransparency = 0.5,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 2),
-		Position = UDim2.new(0, 0, 1, -2),
-	})
-
-	card.Position = UDim2.fromOffset(36, 0)
-	tween(card, { GroupTransparency = 0, Position = UDim2.fromOffset(0, 0) }, 0.32, Enum.EasingStyle.Quint)
-
-	local dead = false
-	local function dismiss()
-		if dead then
-			return
+local function removeNotice(slot)
+	for i, live in ipairs(notices) do
+		if live == slot then
+			table.remove(notices, i)
+			slot.card:Destroy()
+			break
 		end
-		dead = true
-		tween(card, { GroupTransparency = 1, Position = UDim2.fromOffset(30, 0) }, 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		bar.Visible = false
-		task.delay(0.24, function()
-			card:Destroy()
+	end
+	if #notices == 0 and noticeClock then
+		noticeClock:Disconnect()
+		noticeClock = nil
+	end
+end
+
+local function createNotice()
+	local card = make("CanvasGroup", {
+		Parent = notifyHolder, Name = "Notice", Size = UDim2.new(1, 0, 0, 54),
+		BackgroundColor3 = Lib.Theme.Surface, BorderSizePixel = 0, GroupTransparency = 1,
+	})
+	corner(card, 12)
+	stroke(card, Lib.Theme.Stroke, 1, 0.15)
+	local marker = make("Frame", {
+		Parent = card, Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(14, 13),
+		BorderSizePixel = 0,
+	})
+	corner(marker, 4)
+	local title = textLabel(card, { Font = Enum.Font.GothamBold, Position = UDim2.fromOffset(30, 7),
+		Size = UDim2.new(1, -72, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
+	local detail = textLabel(card, { TextSize = 12, TextColor3 = Lib.Theme.SubText,
+		Position = UDim2.fromOffset(30, 28), Size = UDim2.new(1, -44, 0, 19), TextTruncate = Enum.TextTruncate.AtEnd })
+	local close = textButton(card, { Text = "×", TextSize = 18, TextColor3 = Lib.Theme.SubText,
+		Position = UDim2.new(1, -38, 0, 0), Size = UDim2.fromOffset(38, 34) })
+	local slot = { card = card, title = title, detail = detail, marker = marker, revision = 0 }
+	close.Activated:Connect(function() removeNotice(slot) end)
+	table.insert(notices, slot)
+	tween(card, { GroupTransparency = 0 }, 0.16)
+	return slot
+end
+
+function Lib:Notify(options)
+	if typeof(options) == "string" then options = { Title = options } end
+	options = options or {}
+	ensureNotify()
+	local viewport = currentViewport()
+	local compact = TOUCH or viewport.X < 700 or viewport.Y < 450
+	local limit = compact and 1 or 3
+	notifyHolder.Size = UDim2.new(0, math.max(1, math.min(compact and 258 or 288, viewport.X - 28)), 1, -28)
+	local title = tostring(options.Title or options.title or "Spectre")
+	local key = options.Key or title
+	local slot
+	for _, live in ipairs(notices) do
+		if live.key == key then slot = live break end
+	end
+	if slot then
+		for i, live in ipairs(notices) do
+			if live == slot then table.remove(notices, i) break end
+		end
+		table.insert(notices, slot)
+	end
+	while #notices > limit or (not slot and #notices == limit) do removeNotice(notices[1]) end
+	slot = slot or createNotice()
+	notifyOrder = notifyOrder + 1
+	slot.revision = slot.revision + 1
+	slot.card.LayoutOrder = notifyOrder
+	slot.key = key
+	slot.title.Text = title
+	slot.detail.Text = tostring(options.Text or options.text or options.Description or "")
+	slot.card.Size = UDim2.new(1, 0, 0, slot.detail.Text == "" and 34 or 54)
+	local kind = string.lower(tostring(options.Type or options.type or "info"))
+	slot.marker.BackgroundColor3 = Lib.Theme[NOTIFY_COLORS[kind] or "Accent"]
+	slot.remaining = tonumber(options.Duration or options.duration) or 4
+	if not noticeClock then
+		noticeClock = RunService.Heartbeat:Connect(function(dt)
+			for i = #notices, 1, -1 do
+				local live = notices[i]
+				if live.remaining > 0 then
+					live.remaining = live.remaining - dt
+					if live.remaining <= 0 then removeNotice(live) end
+				end
+			end
 		end)
 	end
-
-	close.Activated:Connect(dismiss)
-	tween(bar, { Size = UDim2.new(0, 0, 0, 2) }, math.max(duration, 0.5), Enum.EasingStyle.Linear)
-
-	if duration > 0 then
-		task.delay(duration, dismiss)
-	end
-
-	return { Dismiss = dismiss, Frame = card }
+	local revision = slot.revision
+	return { Frame = slot.card, Dismiss = function()
+		if slot.revision == revision then removeNotice(slot) end
+	end }
 end
 
 -- ===========================================================================
@@ -1977,6 +1954,7 @@ function Lib:Unload()
 			win:Destroy()
 		end)
 	end
+	while #notices > 0 do removeNotice(notices[1]) end
 	if notifyGui then
 		pcall(function()
 			notifyGui:Destroy()
@@ -2647,7 +2625,10 @@ function SectionProto:Dropdown(opts)
 		selectedSingle = nil
 	end
 
+	local headerHeight = TOUCH and 44 or 36
 	local row = autoRow(self, title)
+	row.AutomaticSize = Enum.AutomaticSize.None
+	row.Size = UDim2.new(1, 0, 0, headerHeight)
 	make("UIListLayout", {
 		Parent = row,
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -2657,7 +2638,7 @@ function SectionProto:Dropdown(opts)
 	local header = textButton(row, {
 		Name = "Header",
 		Text = "",
-		Size = UDim2.new(1, 0, 0, TOUCH and 34 or 30),
+		Size = UDim2.new(1, 0, 0, headerHeight),
 		BackgroundColor3 = Lib.Theme.Surface2,
 		BackgroundTransparency = 0,
 		LayoutOrder = 1,
@@ -2833,9 +2814,17 @@ function SectionProto:Dropdown(opts)
 		return visible * (ITEM_H + 2) + (searchEnabled and 30 or 0) + 8
 	end
 
+	local function layoutList(state)
+		local height = state and listHeight() or 0
+		container.Visible = state
+		container.Size = UDim2.new(1, 0, 0, height)
+		row.Size = UDim2.new(1, 0, 0, headerHeight + (state and height + 4 or 0))
+	end
+	layoutList(false)
+
 	local function setExpanded(state)
 		expanded = state
-		container.Size = UDim2.new(1, 0, 0, state and listHeight() or 0)
+		layoutList(state)
 		if chevronAsset then
 			tween(chevron, {
 				Rotation = state and 180 or 0,
@@ -2965,7 +2954,7 @@ function SectionProto:Dropdown(opts)
 					or string.find(string.lower(item.Option), query, 1, true) ~= nil
 			end
 			if expanded then
-				container.Size = UDim2.new(1, 0, 0, listHeight())
+				layoutList(true)
 			end
 		end)
 	end

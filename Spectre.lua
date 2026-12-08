@@ -1197,25 +1197,38 @@ local function makeWindow(props)
 	local openScale = make("UIScale", { Parent = openButton, Scale = 1 })
 
 	-- drag -----------------------------------------------------------------
-	-- centre is tracked in offset space; AbsoluteSize already carries UIScale,
-	-- so cursor delta and clamp stay in one coordinate system (no jump)
+	-- centre is tracked in offset space; the screen size comes from the ScreenGui
+	-- itself so IgnoreGuiInset and the camera viewport can never shift the window
+	local function screenSize()
+		local gui = win.Gui
+		if gui then
+			local ok, size = pcall(function()
+				return gui.AbsoluteSize
+			end)
+			if ok and typeof(size) == "Vector2" and size.X > 0 and size.Y > 0 then
+				return size
+			end
+		end
+		return currentViewport()
+	end
+
 	local function rootCenter()
-		local viewport = currentViewport()
+		local screen = screenSize()
 		return Vector2.new(
-			root.Position.X.Scale * viewport.X + root.Position.X.Offset,
-			root.Position.Y.Scale * viewport.Y + root.Position.Y.Offset
+			root.Position.X.Scale * screen.X + root.Position.X.Offset,
+			root.Position.Y.Scale * screen.Y + root.Position.Y.Offset
 		)
 	end
 
 	local function clampCenter(center)
-		local viewport = currentViewport()
+		local screen = screenSize()
 		local half = root.AbsoluteSize / 2
 		local x, y = center.X, center.Y
-		if half.X * 2 <= viewport.X then
-			x = math.clamp(x, half.X, viewport.X - half.X)
+		if half.X * 2 <= screen.X then
+			x = math.clamp(x, half.X, screen.X - half.X)
 		end
-		if half.Y * 2 <= viewport.Y then
-			y = math.clamp(y, half.Y, viewport.Y - half.Y)
+		if half.Y * 2 <= screen.Y then
+			y = math.clamp(y, half.Y, screen.Y - half.Y)
 		end
 		return Vector2.new(x, y)
 	end
@@ -1285,15 +1298,15 @@ local function makeWindow(props)
 		if not obDragging or not isPointerMove(input) or not obOrigin then
 			return
 		end
-		local viewport = currentViewport()
+		local screen = screenSize()
 		local delta = Vector2.new(input.Position.X, input.Position.Y) - obStart
 		if math.abs(delta.X) > 6 or math.abs(delta.Y) > 6 then
 			obMoved = true
 		end
 		local half = openButton.AbsoluteSize / 2
 		obGoal = Vector2.new(
-			math.clamp(obOrigin.X + delta.X, half.X + 4, viewport.X - half.X - 4),
-			math.clamp(obOrigin.Y + delta.Y, half.Y + 4, viewport.Y - half.Y - 4)
+			math.clamp(obOrigin.X + delta.X, half.X + 4, screen.X - half.X - 4),
+			math.clamp(obOrigin.Y + delta.Y, half.Y + 4, screen.Y - half.Y - 4)
 		)
 	end)
 
@@ -2910,13 +2923,20 @@ function SectionProto:Keybind(opts)
 
 	local row = rowFrame(self, ROW_H, title, false)
 
+	local keyIcon = iconImage(row, opts.Icon or "keyboard", 13, Lib.Theme.Dim, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		ZIndex = 8,
+	})
+	local keyShift = keyIcon and 19 or 0
+
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
 		TextSize = 12,
 		TextColor3 = Lib.Theme.Text,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, -84, 1, 0),
+		Position = UDim2.fromOffset(keyShift, 0),
+		Size = UDim2.new(1, -(84 + keyShift), 1, 0),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 8,
 	})

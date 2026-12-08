@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.11.1"
+Lib.Version = "1.12.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -49,10 +49,10 @@ Lib.Theme = {
 	Surface3    = Color3.fromRGB(39, 39, 44),
 	Stroke      = Color3.fromRGB(55, 55, 62),
 	StrokeHover = Color3.fromRGB(58, 58, 64),
-	Accent      = Color3.fromRGB(161, 137, 255),
+	Accent      = Color3.fromRGB(238, 238, 240),
 	AccentDark  = Color3.fromRGB(16, 12, 28),
 	Text        = Color3.fromRGB(240, 240, 245),
-	SubText     = Color3.fromRGB(181, 187, 206),
+	SubText     = Color3.fromRGB(180, 180, 186),
 	Dim         = Color3.fromRGB(139, 139, 149),
 	Success     = Color3.fromRGB(92, 204, 150),
 	Warning     = Color3.fromRGB(232, 178, 96),
@@ -830,6 +830,17 @@ local function makeWindow(props)
 		GroupTransparency = 0,
 		ZIndex = 1,
 	})
+	body.BackgroundTransparency = 0.13
+	local blur = make("BlurEffect", { Name = "SpectreBlur", Size = 0, Parent = game:GetService("Lighting") })
+	local blurEnabled = props.Blur ~= false
+	local function updateBlur()
+		tween(blur, { Size = blurEnabled and win.Open and not win.Collapsed and 8 or 0 }, 0.22)
+	end
+	function win:SetBlur(enabled)
+		blurEnabled = enabled ~= false
+		updateBlur()
+	end
+	updateBlur()
 	win.Body = body
 	corner(body, 10)
 	local bodyStroke = stroke(body, Lib.Theme.Stroke, 1, 0.1)
@@ -988,7 +999,7 @@ local function makeWindow(props)
 		Font = Enum.Font.Gotham,
 		TextSize = 12,
 		TextColor3 = Lib.Theme.Text,
-		PlaceholderText = "Search",
+		PlaceholderText = "Buscar",
 		PlaceholderColor3 = Lib.Theme.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Position = UDim2.fromOffset(26, 0),
@@ -1231,8 +1242,8 @@ local function makeWindow(props)
 		BackgroundColor3 = Lib.Theme.Surface2,
 		BackgroundTransparency = 0.02,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(TOUCH and 40 or 36, TOUCH and 110 or 96),
-		Size = UDim2.fromOffset(TOUCH and 52 or 44, TOUCH and 52 or 44),
+		Position = UDim2.new(0.5, 0, 0, 96),
+		Size = UDim2.fromOffset(156, TOUCH and 44 or 36),
 		Visible = false,
 		ZIndex = 50,
 	})
@@ -1240,7 +1251,7 @@ local function makeWindow(props)
 	local openStroke = stroke(openButton, Lib.Theme.StrokeHover, 1, 0.2)
 	local openIcon = iconImage(openButton, "layout-dashboard", TOUCH and 22 or 18, Lib.Theme.Text, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
+		Position = UDim2.new(0, 21, 0.5, 0),
 		ZIndex = 51,
 	})
 	if not openIcon then
@@ -1248,6 +1259,10 @@ local function makeWindow(props)
 		openButton.Font = Enum.Font.GothamBold
 		openButton.TextSize = TOUCH and 22 or 18
 	end
+	textLabel(openButton, { Name = "WindowTitle", Text = win.Title, Font = Enum.Font.GothamBold,
+		Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -52, 1, 0),
+		TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 51,
+	})
 	win.OpenButton = openButton
 
 	local openScale = make("UIScale", { Parent = openButton, Scale = 1 })
@@ -1355,6 +1370,7 @@ local function makeWindow(props)
 	function win:Collapse(state)
 		if state == nil then state = not self.Collapsed end
 		self.Collapsed = state
+		updateBlur()
 		searchBox.Visible = not state
 		local glyph = minBtn:FindFirstChildOfClass("ImageLabel")
 		if glyph then glyph.Image = Lib:GetIcon(state and "maximize-2" or "minus") end
@@ -1416,7 +1432,7 @@ local function makeWindow(props)
 		obDragging = true
 		obMoved = false
 		obStart = Vector2.new(input.Position.X, input.Position.Y)
-		obOrigin = Vector2.new(openButton.Position.X.Offset, openButton.Position.Y.Offset)
+		obOrigin = openButton.AbsolutePosition + openButton.AbsoluteSize / 2
 		obGoal = obOrigin
 		openButton.Position = UDim2.fromOffset(obOrigin.X, obOrigin.Y)
 		input.Changed:Connect(function()
@@ -1504,6 +1520,7 @@ local function makeWindow(props)
 			return
 		end
 		self.Open = true
+		updateBlur()
 		self.Root.Visible = true
 		setOpenButtonVisible(false)
 		self.Body.GroupTransparency = 1
@@ -1519,6 +1536,7 @@ local function makeWindow(props)
 			return
 		end
 		self.Open = false
+		updateBlur()
 		tween(self.Body, { GroupTransparency = 1 }, 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tween(self.Scale, { Scale = self._fitScale * 0.94 }, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tween(self.Shadow, { ImageTransparency = 1 }, 0.18)
@@ -1567,35 +1585,44 @@ local function makeWindow(props)
 	end
 
 	-- flags ----------------------------------------------------------------
+	local results = make("ScrollingFrame", {
+		Parent = content, Name = "SearchResults", BackgroundColor3 = Lib.Theme.Background,
+		BorderSizePixel = 0, Visible = false, Size = UDim2.fromScale(1, 1),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollBarThickness = 3, ZIndex = 20,
+	})
+	make("UIListLayout", { Parent = results, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 	function win:_filter(query)
-		query = string.lower(tostring(query or ""))
-		local searching = query ~= ""
-
-		for _, entry in ipairs(self.Controls) do
-			local title = string.lower(tostring(entry.Title or ""))
-			local match = not searching or string.find(title, query, 1, true) ~= nil
-			entry.Frame.Visible = match
+		query = tostring(query or ""):lower():match("^%s*(.-)%s*$")
+		for _, child in ipairs(results:GetChildren()) do
+			if child:IsA("GuiObject") then child:Destroy() end
 		end
-
-		for _, section in ipairs(self.Sections) do
-			if #section.Entries == 0 then
-				section.Frame.Visible = not searching
-			else
-				local any = false
-				for _, entry in ipairs(section.Entries) do
-					if entry.Frame.Visible then
-						any = true
-						break
-					end
-				end
-				section.Frame.Visible = any
+		results.Visible = query ~= ""
+		if not results.Visible then return end
+		results.CanvasPosition = Vector2.new()
+		local count = 0
+		for _, entry in ipairs(self.Controls) do
+			local context = entry.Tab.Name .. " / " .. entry.Section.Name
+			if entry.Title ~= "" and (entry.Title .. " " .. context):lower():find(query, 1, true) then
+				count = count + 1
+				local button = textButton(results, { Text = "", Size = UDim2.new(1, -5, 0, 48),
+					LayoutOrder = count, BackgroundColor3 = Lib.Theme.Surface2, BackgroundTransparency = 0, ZIndex = 21 })
+				corner(button, 8)
+				textLabel(button, { Text = entry.Title, Font = Enum.Font.GothamMedium, Position = UDim2.fromOffset(12, 4),
+					Size = UDim2.new(1, -24, 0, 21), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 22 })
+				textLabel(button, { Text = context, TextSize = 12, TextColor3 = Lib.Theme.SubText,
+					Position = UDim2.fromOffset(12, 25), Size = UDim2.new(1, -24, 0, 17), ZIndex = 22 })
+				button.Activated:Connect(function()
+					searchInput.Text = ""
+					self:SelectTab(entry.Tab)
+					task.defer(function()
+						if not entry.Frame.Parent then return end
+						local col = entry.Section.Frame.Parent
+						col.CanvasPosition = Vector2.new(0, math.max(0, col.CanvasPosition.Y + entry.Frame.AbsolutePosition.Y - col.AbsolutePosition.Y - 8))
+					end)
+				end)
 			end
 		end
-
-		for _, tab in ipairs(self.Tabs) do
-			tab.Columns.Left.CanvasPosition = Vector2.new()
-			tab.Columns.Right.CanvasPosition = Vector2.new()
-		end
+		if count == 0 then textLabel(results, { Text = "Sin resultados", TextColor3 = Lib.Theme.SubText, ZIndex = 21 }) end
 	end
 
 	function win:Tab(name, icon)
@@ -1818,6 +1845,7 @@ local function makeWindow(props)
 			return
 		end
 		self._destroyed = true
+		blur:Destroy()
 		self.Open = false
 		for _, connection in ipairs(self._connections) do
 			pcall(function()
@@ -2048,6 +2076,7 @@ local function makeSection(tab, name, side, icon)
 		Parent = tab.Columns[tab.Compact and "Left" or side],
 		Name = section.Name ~= "" and section.Name or "Section",
 		BackgroundColor3 = Lib.Theme.Surface,
+		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, -2, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -2095,7 +2124,7 @@ local function makeSection(tab, name, side, icon)
 			Name = "Label",
 			Text = section.Name,
 			Font = Enum.Font.GothamBold,
-			TextSize = 14,
+			TextSize = 15,
 			TextColor3 = Lib.Theme.Text,
 			Position = UDim2.fromOffset(shift, 0),
 			Size = UDim2.new(1, -shift, 1, 0),
@@ -2246,7 +2275,7 @@ function SectionProto:Toggle(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(shift, 0),
 		Size = UDim2.new(1, -(SWITCH_W + 12 + shift), 1, 0),
@@ -2362,7 +2391,7 @@ function SectionProto:Button(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Size = UDim2.fromScale(1, 1),
@@ -2430,7 +2459,7 @@ function SectionProto:Slider(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(0, 2),
 		Size = UDim2.new(1, -70, 0, 16),
@@ -2441,7 +2470,7 @@ function SectionProto:Slider(opts)
 	local valueLabel = textLabel(row, {
 		Name = "Value",
 		Text = fmtNumber(value, decimals) .. suffix,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.new(1, -70, 0, 2),
@@ -2574,7 +2603,7 @@ function SectionProto:Input(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.new(1, 0, 0, 16),
@@ -2599,7 +2628,7 @@ function SectionProto:Input(opts)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Font = Enum.Font.Gotham,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.Text,
 		PlaceholderText = opts.Placeholder or title,
 		PlaceholderColor3 = Lib.Theme.Dim,
@@ -2721,7 +2750,7 @@ function SectionProto:Dropdown(opts)
 	textLabel(header, {
 		Name = "Label",
 		Text = title,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(8, 0),
 		Size = UDim2.new(1, -100, 1, 0),
@@ -2732,7 +2761,7 @@ function SectionProto:Dropdown(opts)
 	local summary = textLabel(header, {
 		Name = "Summary",
 		Text = "",
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = Lib.Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.new(1, -92, 0, 0),
@@ -2801,7 +2830,7 @@ function SectionProto:Dropdown(opts)
 			BackgroundColor3 = Lib.Theme.Surface3,
 			BorderSizePixel = 0,
 			Font = Enum.Font.Gotham,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = Lib.Theme.Text,
 			PlaceholderText = "Filter",
 			PlaceholderColor3 = Lib.Theme.Dim,
@@ -2990,7 +3019,7 @@ function SectionProto:Dropdown(opts)
 		local label = textLabel(item, {
 			Name = "Label",
 			Text = option,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = Lib.Theme.SubText,
 			Position = UDim2.fromOffset(24, 0),
 			Size = UDim2.new(1, -30, 1, 0),
@@ -3112,7 +3141,7 @@ function SectionProto:Keybind(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(keyShift, 0),
 		Size = UDim2.new(1, -(84 + keyShift), 1, 0),
@@ -3136,7 +3165,7 @@ function SectionProto:Keybind(opts)
 	local keyLabel = textLabel(keyButton, {
 		Name = "Text",
 		Text = "None",
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = Lib.Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Size = UDim2.fromScale(1, 1),
@@ -3236,7 +3265,7 @@ function SectionProto:Label(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = opts.Color or Lib.Theme.Text,
 		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.new(0.6, 0, 1, 0),
@@ -3246,7 +3275,7 @@ function SectionProto:Label(opts)
 	textLabel(row, {
 		Name = "Value",
 		Text = valueText,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = opts.ValueColor or Lib.Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.new(0.6, 0, 0, 0),
@@ -3285,7 +3314,7 @@ function SectionProto:Paragraph(opts)
 		textLabel(row, {
 			Name = "Title",
 			Text = title,
-			TextSize = 12,
+			TextSize = 14,
 			TextColor3 = Lib.Theme.Text,
 			Position = UDim2.fromOffset(0, 0),
 			Size = UDim2.new(1, 0, 0, 16),
@@ -3296,7 +3325,7 @@ function SectionProto:Paragraph(opts)
 	local body = textLabel(row, {
 		Name = "Body",
 		Text = content,
-		TextSize = 11,
+		TextSize = 12,
 		TextColor3 = opts.Color or Lib.Theme.SubText,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,

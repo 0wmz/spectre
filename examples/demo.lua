@@ -18,6 +18,7 @@ choices:Dropdown({
 })
 local appearance = controls:Section("Apariencia", "Right", "palette")
 appearance:Toggle({ Name = "Tarjeta de jugador", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
+appearance:Toggle({ Name = "Desenfoque de fondo", Default = true, Callback = function(on) win:SetBlur(on) end })
 appearance:Colorpicker({ Name = "Color de acento", Default = Spectre.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
 appearance:Input({ Name = "Nombre del juego", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
 

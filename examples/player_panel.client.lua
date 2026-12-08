@@ -1,7 +1,7 @@
 local Spectre = require(game:GetService("ReplicatedStorage"):WaitForChild("Spectre"))
 local win = Spectre:CreateWindow({
     Title = "Spectre", Subtitle = "Galería de controles · " .. Spectre.Version,
-    GameName = "Vista previa", PlayerCard = true, ConfigName = "spectre-gallery",
+    PlayerCard = true, ConfigName = "spectre-gallery",
 })
 
 local controls = win:Tab("Controles", "sliders")
@@ -19,7 +19,7 @@ choices:Dropdown({
 local appearance = controls:Section("Apariencia", "Right", "palette")
 appearance:Toggle({ Name = "Tarjeta de jugador", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
 appearance:Colorpicker({ Name = "Color de acento", Default = Spectre.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
-appearance:Input({ Name = "Nombre del juego", Default = "Vista previa", Callback = function(name) win:SetGameName(name) end })
+appearance:Input({ Name = "Nombre del juego", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
 
 local alerts = win:Tab("Avisos", "bell")
 local composer = alerts:Section("Crear aviso", "Left")

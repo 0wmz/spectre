@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.10.0"
+Lib.Version = "1.11.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -740,7 +740,7 @@ local function detectGameName()
 			return name
 		end
 	end
-	return "Universal"
+	return RunService:IsStudio() and "Lugar local" or "Roblox"
 end
 
 local function makeWindow(props)
@@ -936,7 +936,7 @@ local function makeWindow(props)
 		win:Close()
 	end)
 	local minBtn = iconButton("Minimize", "minus", TOUCH and -46 or -38, function()
-		win:Hide()
+		if win.Collapsed then win:Collapse(false) else win:Hide() end
 	end)
 	win.CloseButton = closeBtn
 	win.MinButton = minBtn
@@ -1058,14 +1058,14 @@ local function makeWindow(props)
 		local reserve = showPlayer and 30 or 0
 		searchBox.Size = UDim2.fromOffset(math.clamp(win._width * 0.27, 76, 168), TOUCH and 32 or 24)
 		local narrow = win._width < 600
-		sidebar.Position = UDim2.fromOffset(10, narrow and 50 or 52)
+		sidebar.Position = UDim2.fromOffset(10, narrow and 54 or 58)
 		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 140, 1, -86 - reserve)
 		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 		sideList.AutomaticCanvasSize = narrow and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
 		sideList.ScrollingDirection = narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
 		divider.Visible = not narrow and not win.Collapsed
-		content.Position = UDim2.fromOffset(narrow and 10 or 162, narrow and 98 or 52)
-		content.Size = narrow and UDim2.new(1, -20, 1, -132 - reserve) or UDim2.new(1, -174, 1, -88 - reserve)
+		content.Position = UDim2.fromOffset(narrow and 14 or 172, narrow and 106 or 58)
+		content.Size = narrow and UDim2.new(1, -28, 1, -144 - reserve) or UDim2.new(1, -188, 1, -98 - reserve)
 	end
 	layoutNavigation()
 
@@ -1172,43 +1172,23 @@ local function makeWindow(props)
 		Parent = footer,
 		Name = "Game",
 		BackgroundColor3 = Lib.Theme.Surface2,
-		BackgroundTransparency = 0.1,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(TOUCH and 182 or 168, TOUCH and 21 or 18),
+		Size = UDim2.new(0.42, -20, 1, -6),
 		ClipsDescendants = true,
 		ZIndex = 7,
 	})
-	corner(gamePill, 5)
-	stroke(gamePill, Lib.Theme.Stroke, 1, 0.3)
-
-	local gameGlyph = iconImage(gamePill, "gamepad-2", 11, Lib.Theme.Dim, {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 8, 0.5, 0),
-		ZIndex = 8,
-	})
-	if not gameGlyph then
-		textLabel(gamePill, {
-			Name = "Glyph",
-			Text = "▣",
-			TextSize = 9,
-			TextColor3 = Lib.Theme.Dim,
-			Position = UDim2.fromOffset(7, 0),
-			Size = UDim2.fromOffset(12, TOUCH and 21 or 18),
-			ZIndex = 8,
-		})
-	end
-
 	local gameLabel = textLabel(gamePill, {
 		Name = "GameName",
 		Text = "",
-		TextSize = 10,
+		TextSize = 13,
 		TextColor3 = Lib.Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Position = UDim2.fromOffset(22, 0),
-		Size = UDim2.new(1, -30, 1, 0),
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.fromScale(1, 1),
 		ZIndex = 8,
 	})
 	win.GameLabel = gameLabel
@@ -1222,6 +1202,17 @@ local function makeWindow(props)
 		gameLabel.Text = win.GameName
 	end
 	applyGameName(win.GameName)
+	if not props.GameName and not props.Game and (game.PlaceId or 0) > 0 then
+		local initial = win.GameName
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return game:GetService("MarketplaceService"):GetProductInfoAsync(game.PlaceId)
+			end)
+			if ok and info.Name and not win._destroyed and win.GameName == initial then
+				applyGameName(info.Name)
+			end
+		end)
+	end
 
 	-- reopen button --------------------------------------------------------
 	local openButton = textButton(win.Gui, {
@@ -1353,6 +1344,9 @@ local function makeWindow(props)
 	function win:Collapse(state)
 		if state == nil then state = not self.Collapsed end
 		self.Collapsed = state
+		searchBox.Visible = not state
+		local glyph = minBtn:FindFirstChildOfClass("ImageLabel")
+		if glyph then glyph.Image = Lib:GetIcon(state and "maximize-2" or "minus") end
 		resizeInput = nil
 		for _, panel in ipairs({ sidebar, content, footer, grip }) do panel.Visible = not state end
 		divider.Visible = not state and win._width >= 600
@@ -1694,7 +1688,7 @@ local function makeWindow(props)
 			make("UIListLayout", {
 				Parent = frame,
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 16),
+				Padding = UDim.new(0, 20),
 			})
 			make("UIPadding", {
 				Parent = frame,
@@ -1762,6 +1756,8 @@ local function makeWindow(props)
 		for _, other in ipairs(self.Tabs) do
 			local active = (other == tab)
 			other.Active = active
+			other.Button.Interactable = not active
+			other.Button.Selectable = not active
 			other.Button.BackgroundColor3 = Lib.Theme.Surface2
 			other.Label.TextColor3 = active and Lib.Theme.Text or Lib.Theme.SubText
 			if other._iconIsImage then
@@ -2052,10 +2048,10 @@ local function makeSection(tab, name, side, icon)
 	})
 	make("UIPadding", {
 		Parent = frame,
-		PaddingLeft = UDim.new(0, 14),
-		PaddingTop = UDim.new(0, 14),
-		PaddingRight = UDim.new(0, 14),
-		PaddingBottom = UDim.new(0, 14),
+		PaddingLeft = UDim.new(0, 18),
+		PaddingTop = UDim.new(0, 18),
+		PaddingRight = UDim.new(0, 18),
+		PaddingBottom = UDim.new(0, 18),
 	})
 
 	local header
@@ -2103,7 +2099,7 @@ local function makeSection(tab, name, side, icon)
 	make("UIListLayout", {
 		Parent = body,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 10),
+		Padding = UDim.new(0, 14),
 	})
 
 	section.Frame = frame
@@ -2474,8 +2470,8 @@ function SectionProto:Slider(opts)
 
 	local function render()
 		local alpha = (value - minValue) / (maxValue - minValue)
-		fill.Size = UDim2.fromScale(alpha, 1)
-		knob.Position = UDim2.fromScale(alpha, 0.5)
+		tween(fill, { Size = UDim2.fromScale(alpha, 1) }, 0.12)
+		tween(knob, { Position = UDim2.fromScale(alpha, 0.5) }, 0.12)
 		valueLabel.Text = fmtNumber(value, decimals) .. suffix
 	end
 
@@ -2606,12 +2602,12 @@ function SectionProto:Input(opts)
 	end
 
 	input.Focused:Connect(function()
-		boxStroke.Color = Lib.Theme.Accent
-		box.BackgroundColor3 = Lib.Theme.Surface3
+		tween(boxStroke, { Color = Lib.Theme.Accent }, 0.12)
+		tween(box, { BackgroundColor3 = Lib.Theme.Surface3 }, 0.12)
 	end)
 	input.FocusLost:Connect(function()
-		boxStroke.Color = Lib.Theme.Stroke
-		box.BackgroundColor3 = Lib.Theme.Surface2
+		tween(boxStroke, { Color = Lib.Theme.Stroke }, 0.12)
+		tween(box, { BackgroundColor3 = Lib.Theme.Surface2 }, 0.12)
 		set(input.Text)
 	end)
 
@@ -2867,9 +2863,8 @@ function SectionProto:Dropdown(opts)
 
 	local function layoutList(state)
 		local height = state and listHeight() or 0
-		container.Visible = state
-		container.Size = UDim2.new(1, 0, 0, height)
-		row.Size = UDim2.new(1, 0, 0, headerHeight + (state and height + 4 or 0))
+		tween(container, { Size = UDim2.new(1, 0, 0, height) }, 0.18)
+		tween(row, { Size = UDim2.new(1, 0, 0, headerHeight + (state and height + 4 or 0)) }, 0.18)
 	end
 	layoutList(false)
 
@@ -2900,14 +2895,14 @@ function SectionProto:Dropdown(opts)
 		local option = item.Option
 		if multi then
 			local on = selectedMulti[option] == true
-			item.Check.BackgroundColor3 = on and Lib.Theme.Accent or Lib.Theme.Surface3
+			tween(item.Check, { BackgroundColor3 = on and Lib.Theme.Accent or Lib.Theme.Surface3 }, 0.12)
 			item.Check.BackgroundTransparency = on and 0 or 0.2
 			item.Tick.Visible = on
-			item.Label.TextColor3 = on and Lib.Theme.Text or Lib.Theme.SubText
+			tween(item.Label, { TextColor3 = on and Lib.Theme.Text or Lib.Theme.SubText }, 0.12)
 		else
 			local on = selectedSingle == option
 			item.Tick.Visible = on
-			item.Label.TextColor3 = on and Lib.Theme.Text or Lib.Theme.SubText
+			tween(item.Label, { TextColor3 = on and Lib.Theme.Text or Lib.Theme.SubText }, 0.12)
 		end
 	end
 
@@ -3139,7 +3134,7 @@ function SectionProto:Keybind(opts)
 	local function render()
 		keyLabel.Text = listening and "..." or keyName(value)
 		keyLabel.TextColor3 = listening and Lib.Theme.Accent or (value and Lib.Theme.Text or Lib.Theme.SubText)
-		keyStroke.Color = listening and Lib.Theme.Accent or Lib.Theme.Stroke
+		tween(keyStroke, { Color = listening and Lib.Theme.Accent or Lib.Theme.Stroke }, 0.12)
 	end
 
 	local function set(newKey, silent)

@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.8.0"
+Lib.Version = "1.9.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -464,12 +464,6 @@ local function currentViewport()
 	return Vector2.new(1280, 720)
 end
 
-local function uiScale(width, height)
-	local viewport = currentViewport()
-	local fit = math.min((viewport.X - 16) / width, (viewport.Y - 16) / height)
-	return math.max(0.01, math.min(fit, TOUCH and 1 or 1.12))
-end
-
 local function isPointer(input)
 	return input.UserInputType == Enum.UserInputType.MouseButton1
 		or input.UserInputType == Enum.UserInputType.Touch
@@ -484,19 +478,23 @@ end
 -- theme plumbing
 -- ===========================================================================
 
-local accentTargets = {}
+local accentTargets = setmetatable({}, { __mode = "k" })
 
 local function bindAccent(inst, property)
-	accentTargets[#accentTargets + 1] = { inst, property }
+	accentTargets[inst] = property
 	inst[property] = Lib.Theme.Accent
 	return inst
 end
 
 function Lib:SetAccent(color)
 	Lib.Theme.Accent = color
-	for _, target in ipairs(accentTargets) do
+	for _, window in ipairs(Lib.Windows) do
+		local tab = window.ActiveTab
+		if tab and tab._iconIsImage then tab.Glyph.ImageColor3 = color end
+	end
+	for inst, property in pairs(accentTargets) do
 		pcall(function()
-			target[1][target[2]] = color
+			inst[property] = color
 		end)
 	end
 end
@@ -756,6 +754,12 @@ local function makeWindow(props)
 		win._height = size.Y.Offset
 	end
 
+	local function fitDimensions()
+		local view = currentViewport()
+		win._width = math.clamp(win._width, 1, math.max(1, view.X - 16))
+		win._height = math.clamp(win._height, 1, math.max(1, view.Y - 16))
+	end
+	fitDimensions()
 	win.Gui = newScreenGui(props.GuiName or "Spectre")
 
 	local root = make("Frame", {
@@ -802,7 +806,7 @@ local function makeWindow(props)
 	local bodyStroke = stroke(body, Lib.Theme.Stroke, 1, 0.1)
 	win.BodyStroke = bodyStroke
 
-	local scale = make("UIScale", { Parent = root, Scale = uiScale(win._width, win._height) })
+	local scale = make("UIScale", { Parent = root, Scale = 1 })
 	win.Scale = scale
 	win._fitScale = scale.Scale
 
@@ -913,7 +917,7 @@ local function makeWindow(props)
 		win:Close()
 	end)
 	local minBtn = iconButton("Minimize", "minus", TOUCH and -46 or -38, function()
-		win:Collapse()
+		win:Hide()
 	end)
 	win.CloseButton = closeBtn
 	win.MinButton = minBtn
@@ -1033,7 +1037,8 @@ local function makeWindow(props)
 	local showPlayer = props.PlayerCard ~= false
 	local function layoutNavigation()
 		local reserve = showPlayer and 30 or 0
-		local narrow = currentViewport().X < 700
+		searchBox.Size = UDim2.fromOffset(math.clamp(win._width * 0.27, 76, 168), TOUCH and 32 or 24)
+		local narrow = win._width < 600
 		sidebar.Position = UDim2.fromOffset(10, narrow and 50 or 52)
 		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 140, 1, -86 - reserve)
 		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
@@ -1267,11 +1272,12 @@ local function makeWindow(props)
 	local grip = textButton(body, {
 		Name = "ResizeGrip", Text = "◢", TextSize = 15, TextColor3 = Lib.Theme.Dim,
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
-		Size = UDim2.fromOffset(24, 24), ZIndex = 20,
+		Size = UDim2.fromOffset(32, 32), ZIndex = 20,
 	})
 	gamePill.Position = UDim2.new(1, -30, 0.5, 0)
 	local glow = stroke(grip, Lib.Theme.Accent, 1, 1)
 	bindAccent(glow, "Color")
+	local targetSize
 	local resizeInput, startPoint, startCenter, startWidth, startHeight
 	grip.MouseEnter:Connect(function() tween(glow, { Transparency = 0.35 }, 0.15) end)
 	grip.MouseLeave:Connect(function()
@@ -1280,6 +1286,7 @@ local function makeWindow(props)
 	grip.InputBegan:Connect(function(input)
 		if not isPointer(input) or resizeInput then return end
 		resizeInput = input
+		targetSize = nil
 		startPoint, startCenter = input.Position, rootCenter()
 		startWidth, startHeight = win._width, win._height
 		tween(glow, { Transparency = 0 }, 0.12)
@@ -1289,15 +1296,31 @@ local function makeWindow(props)
 		if input ~= resizeInput and not (resizeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then return end
 		local factor, screen = scale.Scale, screenSize()
 		local dx, dy = input.Position.X - startPoint.X, input.Position.Y - startPoint.Y
-		local left, top = startCenter.X - startWidth * factor / 2, startCenter.Y - startHeight * factor / 2
-		local maxW, maxH = math.max(1, (screen.X - left) / factor), math.max(1, (screen.Y - top) / factor)
-		win._width = math.clamp(startWidth + dx / factor, math.min(480, maxW), maxW)
-		win._height = math.clamp(startHeight + dy / factor, math.min(300, maxH), maxH)
-		root.Size = UDim2.fromOffset(win._width, win._height)
-		root.Position = UDim2.fromOffset(left + win._width * factor / 2, top + win._height * factor / 2)
+		local maxW = math.max(1, 2 * math.min(startCenter.X, screen.X - startCenter.X) / factor)
+		local maxH = math.max(1, 2 * math.min(startCenter.Y, screen.Y - startCenter.Y) / factor)
+		targetSize = Vector2.new(math.clamp(startWidth + 2 * dx / factor, math.min(320, maxW), maxW),
+			math.clamp(startHeight + 2 * dy / factor, math.min(280, maxH), maxH))
+	end))
+	local function applyDimensions(width, height)
+		local wasCompact = win._width < 600
+		win._width, win._height = width, height
+		root.Size = UDim2.fromOffset(width, height)
+		searchBox.Size = UDim2.fromOffset(math.clamp(width * 0.27, 76, 168), TOUCH and 32 or 24)
+		if wasCompact ~= (width < 600) then
+			layoutNavigation()
+			for _, tab in ipairs(win.Tabs) do tab:_layout() end
+		end
+	end
+	table.insert(win._connections, RunService.RenderStepped:Connect(function(dt)
+		if resizeInput and targetSize then
+			local nextSize = Vector2.new(win._width, win._height):Lerp(targetSize, 1 - math.exp(-35 * dt))
+			applyDimensions(nextSize.X, nextSize.Y)
+		end
 	end))
 	table.insert(win._connections, UserInputService.InputEnded:Connect(function(input)
 		if input == resizeInput or (resizeInput and resizeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1) then
+			if targetSize then applyDimensions(targetSize.X, targetSize.Y) end
+			targetSize = nil
 			resizeInput = nil
 			tween(glow, { Transparency = 1 }, 0.18)
 		end
@@ -1308,7 +1331,7 @@ local function makeWindow(props)
 		self.Collapsed = state
 		resizeInput = nil
 		for _, panel in ipairs({ sidebar, content, footer, grip }) do panel.Visible = not state end
-		divider.Visible = not state and currentViewport().X >= 700
+		divider.Visible = not state and win._width >= 600
 		local height = state and 46 or self._height
 		tween(root, { Size = UDim2.fromOffset(self._width, height) }, 0.22, Enum.EasingStyle.Quint)
 	end
@@ -1429,8 +1452,8 @@ local function makeWindow(props)
 			if win._destroyed then
 				return
 			end
-			win._fitScale = uiScale(win._width, win._height)
-			scale.Scale = win._fitScale
+			fitDimensions()
+			root.Size = UDim2.fromOffset(win._width, win.Collapsed and 46 or win._height)
 			layoutNavigation()
 			for _, tab in ipairs(win.Tabs) do tab:_layout() end
 			local center = clampCenter(rootCenter())
@@ -1662,7 +1685,7 @@ local function makeWindow(props)
 			Right = column(0.5, 6),
 		}
 		function tab:_layout()
-			local compact = currentViewport().X < 700
+			local compact = win._width < 600
 			button.Size = compact and UDim2.fromOffset(126, 36) or UDim2.new(1, -2, 0, TOUCH and 36 or 32)
 			self.Compact = compact
 			self.Columns.Right.Visible = not compact
@@ -2027,6 +2050,7 @@ local function makeSection(tab, name, side, icon)
 			ZIndex = 8,
 		})
 		if headerIcon then
+			bindAccent(headerIcon, "ImageColor3")
 			shift = 18
 		end
 		header = textLabel(headerRow, {
@@ -2825,6 +2849,10 @@ function SectionProto:Dropdown(opts)
 	local function setExpanded(state)
 		expanded = state
 		layoutList(state)
+		if state then
+			panel.Position = UDim2.fromOffset(0, -5)
+			tween(panel, { Position = UDim2.fromOffset(0, 0) }, 0.18, Enum.EasingStyle.Quint)
+		end
 		if chevronAsset then
 			tween(chevron, {
 				Rotation = state and 180 or 0,
@@ -3379,14 +3407,9 @@ function SectionProto:Colorpicker(opts)
 		ZIndex = 9,
 	})
 	corner(sv, 4)
-	make("UIGradient", {
-		Parent = sv,
-		Color = ColorSequence.new(Color3.new(1, 1, 1)),
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-		Rotation = 0,
+	sv.BackgroundColor3 = Color3.new(1, 1, 1)
+	local spectrum = make("UIGradient", {
+		Parent = sv, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHSV(h, 1, 1)),
 	})
 	local svValue = make("Frame", {
 		Parent = sv,
@@ -3521,7 +3544,7 @@ function SectionProto:Colorpicker(opts)
 	local open = false
 	local function setOpen(state)
 		open = state
-		panel.Size = UDim2.new(1, 0, 0, state and 138 or 0)
+		tween(panel, { Size = UDim2.new(1, 0, 0, state and 174 or 0) }, 0.2, Enum.EasingStyle.Quint)
 		swatchStroke.Color = state and Lib.Theme.Accent or Lib.Theme.Stroke
 	end
 
@@ -3532,7 +3555,7 @@ function SectionProto:Colorpicker(opts)
 	end
 
 	local function render()
-		sv.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+		spectrum.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHSV(h, 1, 1))
 		svCursor.Position = UDim2.fromScale(s, 1 - v)
 		hueCursor.Position = UDim2.fromScale(h, 0.5)
 		swatch.BackgroundColor3 = color
@@ -3572,6 +3595,24 @@ function SectionProto:Colorpicker(opts)
 		if win._autosave and not silent then
 			win:_saveSoon()
 		end
+	end
+
+	local presets = {
+		{ "Blanco", Color3.new(1, 1, 1) }, { "Negro", Color3.new(0, 0, 0) },
+		{ "Lavanda", Color3.fromRGB(161, 137, 255) }, { "Menta", Color3.fromRGB(100, 223, 181) },
+	}
+	for index, preset in ipairs(presets) do
+		local tile = textButton(panel, {
+			Name = preset[1], BackgroundColor3 = preset[2], BackgroundTransparency = 0,
+			Position = UDim2.new((index - 1) / 4, 2, 0, 140), Size = UDim2.new(0.25, -4, 0, 28), ZIndex = 10,
+		})
+		corner(tile, 6)
+		local outline = stroke(tile, Lib.Theme.StrokeHover, 1, 0)
+		tile.Activated:Connect(function()
+			set(preset[2])
+			outline.Transparency = 1
+			tween(outline, { Transparency = 0 }, 0.2)
+		end)
 	end
 
 	local function dragArea(target, onMove)

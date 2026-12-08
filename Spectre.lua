@@ -1432,7 +1432,8 @@ local function makeWindow(props)
 		obDragging = true
 		obMoved = false
 		obStart = Vector2.new(input.Position.X, input.Position.Y)
-		obOrigin = openButton.AbsolutePosition + openButton.AbsoluteSize / 2
+		local position, screen = openButton.Position, screenSize()
+		obOrigin = Vector2.new(position.X.Scale * screen.X + position.X.Offset, position.Y.Scale * screen.Y + position.Y.Offset)
 		obGoal = obOrigin
 		openButton.Position = UDim2.fromOffset(obOrigin.X, obOrigin.Y)
 		input.Changed:Connect(function()

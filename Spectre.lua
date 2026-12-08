@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.9.0"
+Lib.Version = "1.10.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -304,6 +304,7 @@ end
 -- primitives
 -- ===========================================================================
 
+local bindAccent
 local function make(class, props)
 	local inst = Instance.new(class)
 	local parent = props and props.Parent
@@ -316,6 +317,22 @@ local function make(class, props)
 	end
 	if parent then
 		inst.Parent = parent
+	end
+	if class == "ImageLabel" and inst.Name ~= "Shadow" and inst.Name ~= "Avatar" then
+		bindAccent(inst, "ImageColor3")
+	elseif class == "TextButton" then
+		local pulse
+		inst.Activated:Connect(function()
+			if not inst.Parent then return end
+			if not pulse then
+				pulse = Instance.new("UIStroke")
+				pulse.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				pulse.Parent = inst
+			end
+			pulse.Color = Lib.Theme.Accent
+			pulse.Transparency = 0.2
+			TweenService:Create(pulse, TweenInfo.new(0.28), { Transparency = 1 }):Play()
+		end)
 	end
 	return inst
 end
@@ -478,11 +495,14 @@ end
 -- theme plumbing
 -- ===========================================================================
 
-local accentTargets = setmetatable({}, { __mode = "k" })
+local accentTargets = {}
 
-local function bindAccent(inst, property)
-	accentTargets[inst] = property
-	inst[property] = Lib.Theme.Accent
+bindAccent = function(inst, property, enabled)
+	if not accentTargets[inst] then
+		inst.Destroying:Connect(function() accentTargets[inst] = nil end)
+	end
+	accentTargets[inst] = { property, enabled }
+	if not enabled or enabled() then inst[property] = Lib.Theme.Accent end
 	return inst
 end
 
@@ -492,10 +512,8 @@ function Lib:SetAccent(color)
 		local tab = window.ActiveTab
 		if tab and tab._iconIsImage then tab.Glyph.ImageColor3 = color end
 	end
-	for inst, property in pairs(accentTargets) do
-		pcall(function()
-			inst[property] = color
-		end)
+	for inst, target in pairs(accentTargets) do
+		if not target[2] or target[2]() then inst[target[1]] = color end
 	end
 end
 
@@ -754,10 +772,11 @@ local function makeWindow(props)
 		win._height = size.Y.Offset
 	end
 
+	local preferredWidth, preferredHeight = win._width, win._height
 	local function fitDimensions()
 		local view = currentViewport()
-		win._width = math.clamp(win._width, 1, math.max(1, view.X - 16))
-		win._height = math.clamp(win._height, 1, math.max(1, view.Y - 16))
+		win._width = math.clamp(preferredWidth, 1, math.max(1, view.X - 16))
+		win._height = math.clamp(preferredHeight, 1, math.max(1, view.Y - 16))
 	end
 	fitDimensions()
 	win.Gui = newScreenGui(props.GuiName or "Spectre")
@@ -907,7 +926,7 @@ local function makeWindow(props)
 		end)
 		btn.MouseLeave:Connect(function()
 			tween(btn, { BackgroundTransparency = 1 }, 0.14)
-			paint(Lib.Theme.SubText)
+			paint(Lib.Theme.Accent)
 		end)
 		btn.Activated:Connect(onClick)
 		return btn
@@ -1269,19 +1288,23 @@ local function makeWindow(props)
 		return Vector2.new(x, y)
 	end
 
-	local grip = textButton(body, {
-		Name = "ResizeGrip", Text = "◢", TextSize = 15, TextColor3 = Lib.Theme.Dim,
-		AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
+	local grip = textButton(root, {
+		Name = "ResizeGrip", Text = "", TextSize = 15, TextColor3 = Lib.Theme.Dim,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 4, 1, 4),
 		Size = UDim2.fromOffset(32, 32), ZIndex = 20,
 	})
 	gamePill.Position = UDim2.new(1, -30, 0.5, 0)
-	local glow = stroke(grip, Lib.Theme.Accent, 1, 1)
-	bindAccent(glow, "Color")
+	local glow = make("ImageLabel", {
+		Parent = grip, Name = "ResizeGlow", BackgroundTransparency = 1,
+		Image = "rbxassetid://120997033468887", ImageTransparency = 0.8,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -16, 0.5, -16),
+		Size = UDim2.fromOffset(96, 96), ZIndex = 20,
+	})
 	local targetSize
 	local resizeInput, startPoint, startCenter, startWidth, startHeight
-	grip.MouseEnter:Connect(function() tween(glow, { Transparency = 0.35 }, 0.15) end)
+	grip.MouseEnter:Connect(function() tween(glow, { ImageTransparency = 0.35 }, 0.15) end)
 	grip.MouseLeave:Connect(function()
-		if not resizeInput then tween(glow, { Transparency = 1 }, 0.18) end
+		if not resizeInput then tween(glow, { ImageTransparency = 0.8 }, 0.18) end
 	end)
 	grip.InputBegan:Connect(function(input)
 		if not isPointer(input) or resizeInput then return end
@@ -1289,7 +1312,7 @@ local function makeWindow(props)
 		targetSize = nil
 		startPoint, startCenter = input.Position, rootCenter()
 		startWidth, startHeight = win._width, win._height
-		tween(glow, { Transparency = 0 }, 0.12)
+		tween(glow, { ImageTransparency = 0.35 }, 0.1)
 	end)
 	table.insert(win._connections, UserInputService.InputChanged:Connect(function(input)
 		if not resizeInput or not win.Open or win.Collapsed then return end
@@ -1298,11 +1321,12 @@ local function makeWindow(props)
 		local dx, dy = input.Position.X - startPoint.X, input.Position.Y - startPoint.Y
 		local maxW = math.max(1, 2 * math.min(startCenter.X, screen.X - startCenter.X) / factor)
 		local maxH = math.max(1, 2 * math.min(startCenter.Y, screen.Y - startCenter.Y) / factor)
-		targetSize = Vector2.new(math.clamp(startWidth + 2 * dx / factor, math.min(320, maxW), maxW),
-			math.clamp(startHeight + 2 * dy / factor, math.min(280, maxH), maxH))
+		targetSize = Vector2.new(math.clamp(startWidth + 2 * dx / factor, math.min(480, maxW), maxW),
+			math.clamp(startHeight + 2 * dy / factor, math.min(360, maxH), maxH))
 	end))
 	local function applyDimensions(width, height)
 		local wasCompact = win._width < 600
+		preferredWidth, preferredHeight = width, height
 		win._width, win._height = width, height
 		root.Size = UDim2.fromOffset(width, height)
 		searchBox.Size = UDim2.fromOffset(math.clamp(width * 0.27, 76, 168), TOUCH and 32 or 24)
@@ -1314,7 +1338,7 @@ local function makeWindow(props)
 	table.insert(win._connections, RunService.RenderStepped:Connect(function(dt)
 		if resizeInput and targetSize then
 			local nextSize = Vector2.new(win._width, win._height):Lerp(targetSize, 1 - math.exp(-35 * dt))
-			applyDimensions(nextSize.X, nextSize.Y)
+			applyDimensions(math.floor(nextSize.X + 0.5), math.floor(nextSize.Y + 0.5))
 		end
 	end))
 	table.insert(win._connections, UserInputService.InputEnded:Connect(function(input)
@@ -1322,7 +1346,7 @@ local function makeWindow(props)
 			if targetSize then applyDimensions(targetSize.X, targetSize.Y) end
 			targetSize = nil
 			resizeInput = nil
-			tween(glow, { Transparency = 1 }, 0.18)
+			tween(glow, { ImageTransparency = 0.8 }, 0.18)
 		end
 	end))
 
@@ -1441,7 +1465,7 @@ local function makeWindow(props)
 		tween(openButton, { BackgroundColor3 = Lib.Theme.Surface2 }, 0.15)
 		openStroke.Color = Lib.Theme.StrokeHover
 		if openIcon then
-			tween(openIcon, { ImageColor3 = Lib.Theme.Text }, 0.15)
+			tween(openIcon, { ImageColor3 = Lib.Theme.Accent }, 0.15)
 		end
 	end)
 
@@ -1741,7 +1765,8 @@ local function makeWindow(props)
 			other.Button.BackgroundColor3 = Lib.Theme.Surface2
 			other.Label.TextColor3 = active and Lib.Theme.Text or Lib.Theme.SubText
 			if other._iconIsImage then
-				other.Glyph.ImageColor3 = active and Lib.Theme.Accent or Lib.Theme.Dim
+				other.Glyph.ImageColor3 = Lib.Theme.Accent
+				other.Glyph.ImageTransparency = active and 0 or 0.32
 			else
 				other.Glyph.TextColor3 = active and Lib.Theme.Accent or Lib.Theme.Dim
 			end
@@ -2221,6 +2246,8 @@ function SectionProto:Toggle(opts)
 	corner(track, SWITCH_H / 2)
 	local trackStroke = stroke(track, Lib.Theme.Stroke, 1, 0.2)
 
+	bindAccent(track, "BackgroundColor3", function() return value end)
+	bindAccent(trackStroke, "Color", function() return value end)
 	local travel = SWITCH_W - KNOB_S - 4
 
 	local knob = make("Frame", {
@@ -2332,7 +2359,7 @@ function SectionProto:Button(opts)
 		tween(row, { BackgroundColor3 = Lib.Theme.Surface2 }, 0.1)
 		rowStroke.Color = Lib.Theme.Stroke
 		if rowIcon then
-			tween(rowIcon, { ImageColor3 = Lib.Theme.SubText }, 0.14)
+			tween(rowIcon, { ImageColor3 = Lib.Theme.Accent }, 0.14)
 		end
 	end)
 	row.Activated:Connect(function()
@@ -2856,7 +2883,7 @@ function SectionProto:Dropdown(opts)
 		if chevronAsset then
 			tween(chevron, {
 				Rotation = state and 180 or 0,
-				ImageColor3 = state and Lib.Theme.Accent or Lib.Theme.Dim,
+				ImageColor3 = Lib.Theme.Accent,
 			}, 0.24, Enum.EasingStyle.Quint)
 		else
 			chevron.Text = state and "⌃" or "⌄"

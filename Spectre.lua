@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.13.0"
+Lib.Version = "1.14.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -630,9 +630,19 @@ local function removeNotice(slot)
 	end
 end
 
+local function dismissNotice(slot)
+	if slot.closing or not slot.card.Parent then return end
+	slot.closing = true
+	local revision = slot.revision
+	tween(slot.card, { GroupTransparency = 1, Size = UDim2.new(1,0,0,0) }, 0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+	task.delay(0.21, function()
+		if slot.closing and slot.revision == revision then removeNotice(slot) end
+	end)
+end
+
 local function createNotice()
 	local card = make("CanvasGroup", {
-		Parent = notifyHolder, Name = "Notice", Size = UDim2.new(1, 0, 0, 54),
+		Parent = notifyHolder, Name = "Notice", ClipsDescendants = true, Size = UDim2.new(1, 0, 0, 0),
 		BackgroundColor3 = Lib.Theme.Surface, BorderSizePixel = 0, GroupTransparency = 1,
 	})
 	corner(card, 12)
@@ -648,10 +658,11 @@ local function createNotice()
 		Position = UDim2.fromOffset(30, 28), Size = UDim2.new(1, -44, 0, 19), TextTruncate = Enum.TextTruncate.AtEnd })
 	local close = textButton(card, { Text = "×", TextSize = 18, TextColor3 = Lib.Theme.SubText,
 		Position = UDim2.new(1, -38, 0, 0), Size = UDim2.fromOffset(38, 34) })
-	local slot = { card = card, title = title, detail = detail, marker = marker, revision = 0 }
-	close.Activated:Connect(function() removeNotice(slot) end)
+	local timer = make("Frame", { Parent = card, Name = "Lifetime", BorderSizePixel = 0,
+		Position = UDim2.new(0, 12, 1, -3), Size = UDim2.new(1,-24,0,2), BackgroundTransparency = 0.3 })
+	local slot = { timer = timer, card = card, title = title, detail = detail, marker = marker, revision = 0 }
+	close.Activated:Connect(function() dismissNotice(slot) end)
 	table.insert(notices, slot)
-	tween(card, { GroupTransparency = 0 }, 0.16)
 	return slot
 end
 
@@ -683,24 +694,33 @@ function Lib:Notify(options)
 	slot.key = key
 	slot.title.Text = title
 	slot.detail.Text = tostring(options.Text or options.text or options.Description or "")
-	slot.card.Size = UDim2.new(1, 0, 0, slot.detail.Text == "" and 34 or 54)
+	slot.closing = false
+	tween(slot.card, { Size = UDim2.new(1,0,0,slot.detail.Text == "" and 38 or 58), GroupTransparency = 0 }, 0.26, Enum.EasingStyle.Quint)
+	slot.detail.Position = UDim2.fromOffset(38,28)
+	tween(slot.detail, { Position = UDim2.fromOffset(30,28) }, 0.24, Enum.EasingStyle.Quint)
 	local kind = string.lower(tostring(options.Type or options.type or "info"))
 	slot.marker.BackgroundColor3 = Lib.Theme[NOTIFY_COLORS[kind] or "Accent"]
 	slot.remaining = tonumber(options.Duration or options.duration) or 4
+	slot.timer.BackgroundColor3 = slot.marker.BackgroundColor3
+	slot.timer.Visible = slot.remaining > 0
+	slot.duration = slot.remaining
+	slot.timer.Size = UDim2.new(1,-24,0,2)
 	if not noticeClock then
 		noticeClock = RunService.Heartbeat:Connect(function(dt)
 			for i = #notices, 1, -1 do
 				local live = notices[i]
 				if live.remaining > 0 then
 					live.remaining = live.remaining - dt
-					if live.remaining <= 0 then removeNotice(live) end
+					local fraction = math.max(0,live.remaining / live.duration)
+					live.timer.Size = UDim2.new(fraction,-24*fraction,0,2)
+					if live.remaining <= 0 then dismissNotice(live) end
 				end
 			end
 		end)
 	end
 	local revision = slot.revision
 	return { Frame = slot.card, Dismiss = function()
-		if slot.revision == revision then removeNotice(slot) end
+		if slot.revision == revision then dismissNotice(slot) end
 	end }
 end
 
@@ -753,6 +773,8 @@ local function detectGameName()
 	return RunService:IsStudio() and "Lugar local" or "Roblox"
 end
 
+local TWO_COLUMN_WIDTH = 744
+
 local function makeWindow(props)
 	props = props or {}
 
@@ -770,7 +792,7 @@ local function makeWindow(props)
 		_configName = props.ConfigName,
 		_destroyed = false,
 		_open = true,
-		_width = TOUCH and 560 or 620,
+		_width = TOUCH and 560 or 784,
 		_height = TOUCH and 460 or 440,
 		_minimized = false,
 		Open = true,
@@ -869,25 +891,18 @@ local function makeWindow(props)
 	})
 
 	local logo = make("Frame", {
-		Parent = topbar,
-		Name = "Mark",
-		BackgroundColor3 = Lib.Theme.Accent,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 16, 0, 23),
-		Size = UDim2.fromOffset(4, 18),
-		ZIndex = 6,
+		Parent = topbar, Name = "SpectreMark", BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24), ZIndex = 6,
 	})
-	corner(logo, 2)
-	bindAccent(logo, "BackgroundColor3")
 
 	local titleLabel = textLabel(topbar, {
 		Name = "Title",
 		Text = win.Title,
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
-		Position = UDim2.new(0, 28, 0, 8),
-		Size = UDim2.new(0.45, -30, 0, 18),
+		Position = UDim2.new(0, 46, 0, 7),
+		Size = UDim2.new(0.45, -48, 0, 18),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 6,
 	})
@@ -897,8 +912,8 @@ local function makeWindow(props)
 		Text = win.Subtitle,
 		TextSize = 11,
 		TextColor3 = Lib.Theme.Dim,
-		Position = UDim2.new(0, 28, 0, 24),
-		Size = UDim2.new(0.45, -30, 0, 14),
+		Position = UDim2.new(0, 46, 0, 24),
+		Size = UDim2.new(0.45, -48, 0, 14),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 6,
 	})
@@ -1077,7 +1092,7 @@ local function makeWindow(props)
 	local function layoutNavigation()
 		local reserve = showPlayer and 30 or 0
 		searchBox.Size = UDim2.fromOffset(math.clamp(win._width * 0.27, 76, 168), TOUCH and 32 or 24)
-		local narrow = win._width < 600
+		local narrow = win._width < TWO_COLUMN_WIDTH
 		sidebar.Position = UDim2.fromOffset(10, narrow and 54 or 58)
 		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 140, 1, -86 - reserve)
 		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
@@ -1253,10 +1268,17 @@ local function makeWindow(props)
 		Color = ColorSequence.new(Color3.fromRGB(58, 60, 65), Color3.fromRGB(9, 10, 12)),
 		Transparency = NumberSequence.new(0.08, 0.32),
 	})
+	local brandGroup = make("Frame", {
+		Parent = openButton, Name = "Brand", BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5,0.5), Position = UDim2.fromScale(0.5,0.5),
+		Size = UDim2.fromOffset(0,24), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 51,
+	})
+	make("UIListLayout", { Parent = brandGroup, FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0,7) })
 	local emblem = make("Frame", {
-		Parent = openButton, Name = "SpectreMark", BackgroundTransparency = 1,
+		Parent = brandGroup, Name = "SpectreMark", BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0),
-		Size = UDim2.fromOffset(32, 32), ZIndex = 51,
+		Size = UDim2.fromOffset(20, 20), LayoutOrder = 1, ZIndex = 51,
 	})
 	-- Grayscale and alpha samples of the supplied transparent Spectre emblem.
 	local pixels = {
@@ -1293,10 +1315,7 @@ local function makeWindow(props)
 		"0000000000000000000000000000000000000000000000000000000000000000",
 		"0000000000000000000000000000000000000000000000000000000000000000",
 	}
-	local built = false
-	local function drawEmblem()
-		if built or not openButton.Visible then return end
-		built = true
+	local function drawEmblem(target)
 		for y, row in ipairs(pixels) do
 			for half = 0, 1 do
 				local colors, opacity = {}, {}
@@ -1310,19 +1329,21 @@ local function makeWindow(props)
 					table.insert(opacity, NumberSequenceKeypoint.new(index / 15, 1 - alpha))
 				end
 				if visible then
-					local strip = make("Frame", { Parent = emblem, BorderSizePixel = 0, ZIndex = 52,
-						BackgroundColor3 = Color3.new(1,1,1), Position = UDim2.fromOffset(half * 16, y - 1),
-						Size = UDim2.fromOffset(16, 1) })
+					local strip = make("Frame", { Parent = target, BorderSizePixel = 0, ZIndex = target.ZIndex + 1,
+						BackgroundColor3 = Color3.new(1,1,1), Position = UDim2.fromScale(half * 0.5, (y - 1)/32),
+						Size = UDim2.fromScale(0.5, 1/32) })
 					make("UIGradient", { Parent = strip, Color = ColorSequence.new(colors), Transparency = NumberSequence.new(opacity) })
 				end
 			end
 		end
 	end
-	openButton:GetPropertyChangedSignal("Visible"):Connect(drawEmblem)
-	textLabel(openButton, { Name = "WindowTitle", Text = win.Title, Font = Enum.Font.GothamBold,
-		Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -62, 1, 0),
+	drawEmblem(logo)
+	drawEmblem(emblem)
+	local capsuleTitle = textLabel(brandGroup, { Name = "WindowTitle", Text = win.Title, Font = Enum.Font.GothamBold,
+		LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0,24),
 		TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 51,
 	})
+	make("UISizeConstraint", { Parent = capsuleTitle, MaxSize = Vector2.new(106,24) })
 	win.OpenButton = openButton
 
 	local openScale = make("UIScale", { Parent = openButton, Scale = 1 })
@@ -1402,12 +1423,12 @@ local function makeWindow(props)
 			math.clamp(startHeight + 2 * dy / factor, math.min(360, maxH), maxH))
 	end))
 	local function applyDimensions(width, height)
-		local wasCompact = win._width < 600
+		local wasCompact = win._width < TWO_COLUMN_WIDTH
 		preferredWidth, preferredHeight = width, height
 		win._width, win._height = width, height
 		root.Size = UDim2.fromOffset(width, height)
 		searchBox.Size = UDim2.fromOffset(math.clamp(width * 0.27, 76, 168), TOUCH and 32 or 24)
-		if wasCompact ~= (width < 600) then
+		if wasCompact ~= (width < TWO_COLUMN_WIDTH) then
 			layoutNavigation()
 			for _, tab in ipairs(win.Tabs) do tab:_layout() end
 		end
@@ -1436,7 +1457,7 @@ local function makeWindow(props)
 		if glyph then glyph.Image = Lib:GetIcon(state and "maximize-2" or "minus") end
 		resizeInput = nil
 		for _, panel in ipairs({ sidebar, content, footer, grip }) do panel.Visible = not state end
-		divider.Visible = not state and win._width >= 600
+		divider.Visible = not state and win._width >= TWO_COLUMN_WIDTH
 		local height = state and 46 or self._height
 		tween(root, { Size = UDim2.fromOffset(self._width, height) }, 0.22, Enum.EasingStyle.Quint)
 	end
@@ -1843,7 +1864,7 @@ local function makeWindow(props)
 			Right = column(0.5, 6),
 		}
 		function tab:_layout()
-			local compact = win._width < 600
+			local compact = win._width < TWO_COLUMN_WIDTH
 			button.Size = compact and UDim2.fromOffset(126, 36) or UDim2.new(1, -2, 0, TOUCH and 36 or 32)
 			self.Compact = compact
 			self.Columns.Right.Visible = not compact
@@ -2863,11 +2884,11 @@ function SectionProto:Dropdown(opts)
 	local summary = textLabel(header, {
 		Name = "Summary",
 		Text = "",
-		TextSize = 12,
+		TextSize = 14,
 		TextColor3 = Lib.Theme.SubText,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		Position = UDim2.new(1, -92, 0, 0),
-		Size = UDim2.fromOffset(66, 30),
+		Size = UDim2.new(0, 66, 1, 0),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 9,
 	})

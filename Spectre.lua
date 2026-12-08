@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.5.0"
+Lib.Version = "1.6.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -1053,16 +1053,18 @@ local function makeWindow(props)
 		ZIndex = 4,
 	})
 
+	local showPlayer = props.PlayerCard ~= false
 	local function layoutNavigation()
+		local reserve = showPlayer and 30 or 0
 		local narrow = currentViewport().X < 700
 		sidebar.Position = UDim2.fromOffset(10, narrow and 50 or 52)
-		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 140, 1, -86)
+		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 140, 1, -86 - reserve)
 		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 		sideList.AutomaticCanvasSize = narrow and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
 		sideList.ScrollingDirection = narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
 		divider.Visible = not narrow
 		content.Position = UDim2.fromOffset(narrow and 10 or 162, narrow and 98 or 52)
-		content.Size = narrow and UDim2.new(1, -20, 1, -132) or UDim2.new(1, -174, 1, -88)
+		content.Size = narrow and UDim2.new(1, -20, 1, -132 - reserve) or UDim2.new(1, -174, 1, -88 - reserve)
 	end
 	layoutNavigation()
 
@@ -1076,6 +1078,29 @@ local function makeWindow(props)
 		ZIndex = 6,
 	})
 	win.Footer = footer
+	local player = Players.LocalPlayer
+	local card = make("Frame", {
+		Parent = footer, Name = "PlayerCard", BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(16, 6), Size = UDim2.new(0.55, -20, 1, -12), ZIndex = 7,
+	})
+	local avatar = make("ImageLabel", {
+		Parent = card, Name = "Avatar", BackgroundColor3 = Lib.Theme.Surface2,
+		BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromOffset(34, 34), ZIndex = 8,
+		Image = player and player.UserId and ("rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=150&h=150") or "",
+	})
+	corner(avatar, 17)
+	textLabel(card, {
+		Text = player and (player.DisplayName or player.Name) or "Jugador", Font = Enum.Font.GothamBold,
+		Position = UDim2.fromOffset(44, 4), Size = UDim2.new(1, -44, 0, 18),
+		TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8,
+	})
+	textLabel(card, {
+		Text = player and player.Name and ("@" .. player.Name) or "", TextSize = 11,
+		TextColor3 = Lib.Theme.SubText, Position = UDim2.fromOffset(44, 23),
+		Size = UDim2.new(1, -44, 0, 15), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 8,
+	})
+	win.PlayerCard = card
 
 	make("Frame", {
 		Parent = footer,
@@ -1129,6 +1154,17 @@ local function makeWindow(props)
 		LayoutOrder = 2,
 		ZIndex = 7,
 	})
+
+	function win:SetPlayerCard(enabled)
+		showPlayer = enabled ~= false
+		local height = showPlayer and 56 or 26
+		card.Visible = showPlayer
+		brand.Visible = not showPlayer
+		footer.Position = UDim2.new(0, 0, 1, -height)
+		footer.Size = UDim2.new(1, 0, 0, height)
+		layoutNavigation()
+	end
+	win:SetPlayerCard(showPlayer)
 
 	-- game name plaque
 	local gamePill = make("Frame", {
@@ -1378,7 +1414,7 @@ local function makeWindow(props)
 
 	-- open / close ---------------------------------------------------------
 	local function setOpenButtonVisible(state)
-		openButton.Visible = state
+		openButton.Visible = state and win._openButtonEnabled ~= false
 		if state then
 			openScale.Scale = 0.6
 			tween(openScale, { Scale = 1 }, 0.34, Enum.EasingStyle.Back)
@@ -1447,7 +1483,7 @@ local function makeWindow(props)
 	-- collapse to the floating button, Spectre style
 	function win:Minimize(state)
 		if state == nil then
-			state = not self.Open
+			state = self.Open
 		end
 		self:Toggle(not state)
 	end
@@ -1585,7 +1621,7 @@ local function makeWindow(props)
 			make("UIListLayout", {
 				Parent = frame,
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 10),
+				Padding = UDim.new(0, 16),
 			})
 			make("UIPadding", {
 				Parent = frame,
@@ -1637,6 +1673,7 @@ local function makeWindow(props)
 		end)
 
 		table.insert(self.Tabs, tab)
+		if #self.Tabs == 1 then self:SelectTab(tab) end
 		return tab
 	end
 
@@ -1835,7 +1872,7 @@ local function makeWindow(props)
 	end
 
 	function win:SetOpenButton(enabled)
-		self.OpenButton.Enabled = enabled ~= false
+		self._openButtonEnabled = enabled ~= false
 		self.OpenButton.Visible = (enabled ~= false) and not self.Open
 	end
 
@@ -1936,14 +1973,14 @@ local function makeSection(tab, name, side, icon)
 	make("UIListLayout", {
 		Parent = frame,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, 12),
 	})
 	make("UIPadding", {
 		Parent = frame,
-		PaddingLeft = UDim.new(0, 10),
-		PaddingTop = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 10),
-		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 14),
+		PaddingTop = UDim.new(0, 14),
+		PaddingRight = UDim.new(0, 14),
+		PaddingBottom = UDim.new(0, 14),
 	})
 
 	local header
@@ -1990,7 +2027,7 @@ local function makeSection(tab, name, side, icon)
 	make("UIListLayout", {
 		Parent = body,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 6),
+		Padding = UDim.new(0, 10),
 	})
 
 	section.Frame = frame

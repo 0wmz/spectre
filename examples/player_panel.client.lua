@@ -44,7 +44,7 @@ elseif type(readfile) == "function" then
 	if ok and type(data) == "table" then profiles = data end
 end
 local win = Spectre:CreateWindow({
-    Title = "Spectre", Subtitle = "Control gallery · " .. Spectre.Version,
+    Title = "Suture", Subtitle = "Control gallery · " .. Spectre.Version,
     PlayerCard = true, ConfigName = "Default", Autosave = true, DeferLoad = true, ProfileStore = store,
 })
 

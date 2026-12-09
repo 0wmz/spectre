@@ -21,7 +21,7 @@ local function flush(player, state)
 		for name, blob in pairs(changes) do
 			if not state.pending[name] then state.pending[name] = blob end
 		end
-		warn("Spectre could not persist queued profiles")
+		warn("Suture could not persist queued profiles")
 	end
 	state.writing = false
 end

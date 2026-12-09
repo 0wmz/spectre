@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	Spectre  ·  v1.3.0
+	Suture  ·  v1.3.0
 	Single-file interface library for Roblox executor scripts.
 	Pure black theme, Lucide icons, spring animations, PC + mobile,
 	floating reopen button, game-name plaque in the footer.
@@ -35,7 +35,7 @@ local unpack = unpack or table.unpack
 local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 local Lib = {}
-Lib.Name    = "Spectre"
+Lib.Name    = "Suture"
 Lib.Version = "1.22.0"
 Lib.Flags   = {}
 Lib.Windows = {}
@@ -701,7 +701,7 @@ function Lib:Notify(options)
 	local compact = TOUCH or viewport.X < 700 or viewport.Y < 450
 	local limit = compact and 1 or 3
 	notifyHolder.Size = UDim2.new(0, math.max(1, math.min(compact and 258 or 288, viewport.X - 28)), 1, -28)
-	local title = tostring(options.Title or options.title or "Spectre")
+	local title = tostring(options.Title or options.title or "Suture")
 	local key = options.Key or title
 	local slot
 	for _, live in ipairs(notices) do
@@ -860,7 +860,7 @@ local function makeWindow(props)
 	props = props or {}
 
 	local win = {
-		Title    = props.Title or props.Name or "Spectre",
+		Title    = props.Title or props.Name or "Suture",
 		Subtitle = props.Subtitle or ("v" .. Lib.Version),
 		GameName = props.GameName or props.Game or nil,
 		Flags    = Lib.Flags,
@@ -1301,7 +1301,7 @@ local function makeWindow(props)
 
 	local brandMark = textLabel(brand, {
 		Name = "Mark",
-		Text = "SPECTRE",
+		Text = "SUTURE",
 		Font = Enum.Font.GothamBold,
 		TextSize = 12,
 		TextColor3 = Lib.Theme.Accent,
@@ -1859,7 +1859,7 @@ local function makeWindow(props)
 		end
 	end
 
-	-- collapse to the floating button, Spectre style
+	-- collapse to the floating button, Suture style
 	function win:Minimize(state)
 		if state == nil then
 			state = self.Open
@@ -2537,7 +2537,7 @@ local function fireCallback(fn, ...)
 	task.spawn(function()
 		local ok, err = pcall(fn, unpack(args, 1, #args))
 		if not ok then
-			warn("[Spectre] callback error: " .. tostring(err))
+			warn("[Suture] callback error: " .. tostring(err))
 		end
 	end)
 end

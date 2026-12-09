@@ -1,4 +1,4 @@
-# Spectre
+# Suture
 
 Librería de interfaz de un solo archivo para scripts de Roblox (executor).
 Tema negro OLED, cabecera con degradado, navegación animada, PC + móvil, botón flotante para volver a abrir la ventana y una placa abajo con el nombre del juego.
@@ -25,7 +25,7 @@ local Spectre = loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/0wmz/spectr
 
 ```lua
 local win = Spectre:CreateWindow({
-    Title    = "Spectre Hub",
+    Title    = "Suture Hub",
     Subtitle = "v1.0",
     GameName = "Blox Fruits",   -- placa del footer
 })

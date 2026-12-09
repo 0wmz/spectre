@@ -1,5 +1,5 @@
 --[[
-	Spectre  ·  loader
+	Suture  ·  loader
 	Pega esto en tu executor. Carga la libreria desde GitHub y abre una ventana.
 	Cambia GameName por el nombre del juego para el que es tu script.
 ]]
@@ -22,16 +22,16 @@ for _, url in ipairs(MIRRORS) do
 end
 
 if not source then
-	error("[Spectre] could not download the library")
+	error("[Suture] could not download the library")
 end
 
 local Spectre = loadstring(source)()
 if typeof(Spectre) ~= "table" then
-	error("[Spectre] the library did not return a table")
+	error("[Suture] the library did not return a table")
 end
 
 local win = Spectre:CreateWindow({
-	Title    = "Spectre",
+	Title    = "Suture",
 	Subtitle = "v" .. Spectre.Version,
 	GameName = "Your game",        -- placa del footer
 	ConfigName = "default",       -- opcional: guarda/carga ajustes
@@ -44,7 +44,7 @@ local sec = tab:Section("General")
 sec:Button({
 	Name = "Test notification",
 	Callback = function()
-		Spectre:Notify({ Title = "Spectre", Text = "UI loaded", Type = "success", Duration = 4 })
+		Spectre:Notify({ Title = "Suture", Text = "UI loaded", Type = "success", Duration = 4 })
 	end,
 })
 

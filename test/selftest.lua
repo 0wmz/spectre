@@ -1,5 +1,5 @@
 --[[
-	Spectre  ·  self test + demo
+	Suture  ·  self test + demo
 	Pegalo en tu executor (no en Studio, necesita loadstring):
 
 		loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/test/selftest.lua"))()
@@ -11,7 +11,7 @@
 local URL = "https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua"
 
 local Spectre = loadstring(game:HttpGet(URL))()
-assert(typeof(Spectre) == "table", "Spectre no devolvio una tabla")
+assert(typeof(Spectre) == "table", "Suture no devolvio una tabla")
 
 ------------------------------------------------------------------ console
 local passed, failed = 0, 0
@@ -40,7 +40,7 @@ check("unknown icon is nil", Spectre:GetIcon("no-such-icon") == nil)
 
 -------------------------------------------------------------------- window
 local win = Spectre:CreateWindow({
-	Title      = "Spectre Test",
+	Title      = "Suture Test",
 	Subtitle   = "v" .. Spectre.Version,
 	GameName   = (type(game.Name) == "string" and game.Name ~= "" and game.Name) or "Test Place",
 	ConfigName = "selftest",
@@ -272,7 +272,7 @@ right:Button({
 --------------------------------------------------------------------- done
 check("iconos presentes", #missing == 0, #missing > 0 and table.concat(missing, ", ") or nil)
 
-print(string.format("== Spectre self test: %d PASS / %d FAIL ==", passed, failed))
+print(string.format("== Suture self test: %d PASS / %d FAIL ==", passed, failed))
 if failed > 0 then
 	warn("Revisa los FAIL de arriba y pasame el nombre del check.")
 end

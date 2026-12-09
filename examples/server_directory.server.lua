@@ -1,9 +1,9 @@
 -- Install in ServerScriptService on each public server of the experience.
 if game.JobId == "" or game.PrivateServerId ~= "" or game:GetService("RunService"):IsStudio() then return end
 local players = game:GetService("Players")
-local map = game:GetService("MemoryStoreService"):GetSortedMap("SpectrePublicServers_"..game.PlaceId)
+local map = game:GetService("MemoryStoreService"):GetSortedMap("SuturePublicServers_"..game.PlaceId)
 local directory = Instance.new("RemoteFunction")
-directory.Name = "SpectreServerDirectory"
+directory.Name = "SutureServerDirectory"
 local snapshot = {}
 directory.OnServerInvoke = function() return snapshot end
 directory.Parent = game:GetService("ReplicatedStorage")

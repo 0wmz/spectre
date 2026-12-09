@@ -1,6 +1,6 @@
-local Spectre = require(game:GetService("ReplicatedStorage"):WaitForChild("Spectre"))
+local Suture = require(game:GetService("ReplicatedStorage"):WaitForChild("Suture"))
 local player = game:GetService("Players").LocalPlayer
-local backend = game:GetService("ReplicatedStorage"):FindFirstChild("SpectreProfiles")
+local backend = game:GetService("ReplicatedStorage"):FindFirstChild("SutureProfiles")
 local profiles = {}
 local function names()
 	local list = {}
@@ -18,7 +18,7 @@ function store.Save(name, encoded)
 		local ok = pcall(function()
 			local data = table.clone(profiles)
 			data[name] = encoded
-			writefile("SpectreProfiles.json", game:GetService("HttpService"):JSONEncode(data))
+			writefile("SutureProfiles.json", game:GetService("HttpService"):JSONEncode(data))
 		end)
 		if not ok then return false end
 	end
@@ -40,11 +40,15 @@ if backend then
 	local ok, data = pcall(backend.InvokeServer, backend, "list")
 	if ok and type(data) == "table" then profiles = data end
 elseif type(readfile) == "function" then
-	local ok, data = pcall(function() return game:GetService("HttpService"):JSONDecode(readfile("SpectreProfiles.json")) end)
+	local ok, data = pcall(function()
+		local found, raw = pcall(readfile, "SutureProfiles.json")
+		if not found then raw = readfile("SpectreProfiles.json") end
+		return game:GetService("HttpService"):JSONDecode(raw)
+	end)
 	if ok and type(data) == "table" then profiles = data end
 end
-local win = Spectre:CreateWindow({
-    Title = "Suture", Subtitle = "Control gallery · " .. Spectre.Version,
+local win = Suture:CreateWindow({
+    Title = "Suture", Subtitle = "Control gallery · " .. Suture.Version,
     PlayerCard = true, ConfigName = "Default", Autosave = true, DeferLoad = true, ProfileStore = store,
 })
 
@@ -112,7 +116,7 @@ wash.Color = ColorSequence.new(Color3.fromRGB(110,124,148),Color3.fromRGB(215,22
 caption(hero,"WELCOME BACK",13,20,13,UDim2.new(1,-122,0,0),22,false)
 caption(hero,player.DisplayName,32,18,36,UDim2.new(1,-124,0,0),42,true)
 caption(hero,"@"..player.Name,16,20,80,UDim2.new(1,-120,0,0),22,false)
-caption(hero, "Executor  "..Spectre:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false)
+caption(hero, "Executor  "..Suture:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false)
 local avatar = picture(hero,"rbxthumb://type=AvatarBust&id="..player.UserId.."&w=150&h=150",100)
 avatar.AnchorPoint = Vector2.new(1,1)
 avatar.Position = UDim2.new(1,-10,1,0)
@@ -211,13 +215,13 @@ local function drawHistory()
 end
 graph:GetPropertyChangedSignal("AbsoluteSize"):Connect(drawHistory)
 local place = card("Experience",148,3)
-local icon = picture(place,game.GameId == 0 and Spectre:GetIcon("gamepad") or "rbxthumb://type=GameIcon&id="..game.GameId.."&w=150&h=150",52)
+local icon = picture(place,game.GameId == 0 and Suture:GetIcon("gamepad") or "rbxthumb://type=GameIcon&id="..game.GameId.."&w=150&h=150",52)
 icon.Position = UDim2.fromOffset(14,16)
 Instance.new("UICorner",icon).CornerRadius = UDim.new(0,10)
 local placeName = caption(place,win.GameName or "Local place",22,78,12,UDim2.new(1,-90,0,0),32,true)
 caption(place,"Place ID  "..game.PlaceId,15,78,48,UDim2.new(1,-90,0,0),24,false)
 local teleport = game:GetService("TeleportService")
-local function notice(message) Spectre:Notify({Title="Server",Text=message}) end
+local function notice(message) Suture:Notify({Title="Server",Text=message}) end
 local idBox = Instance.new("TextBox")
 idBox.Size = UDim2.new(1,-28,0,32)
 idBox.Position = UDim2.fromOffset(14,148)
@@ -250,7 +254,7 @@ local function travel(action)
     local ok,result = pcall(function()
         local target = game.JobId
         if action ~= "Rejoin" then
-            local directory = game.ReplicatedStorage:FindFirstChild("SpectreServerDirectory")
+            local directory = game.ReplicatedStorage:FindFirstChild("SutureServerDirectory")
             local candidates
             if directory then
                 candidates = directory:InvokeServer()
@@ -292,7 +296,7 @@ for i,action in ipairs({"Rejoin","Hop","Lowest","Job ID"}) do
     button.ZIndex = 11
     button.Parent = place
     Instance.new("UICorner",button).CornerRadius = UDim.new(0,9)
-    local glyph = picture(button,Spectre:GetIcon(({"refresh-cw","plane","users","copy"})[i]),17)
+    local glyph = picture(button,Suture:GetIcon(({"refresh-cw","plane","users","copy"})[i]),17)
     glyph.AnchorPoint = Vector2.new(0.5,0)
     glyph.Position = UDim2.new(0.5,0,0,7)
     glyph.ZIndex = 12
@@ -349,8 +353,8 @@ local appearance = controls:Section("Appearance", "Right", "palette")
 appearance:Toggle({ Name = "Player card", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
 appearance:Toggle({ Name = "Background blur", Default = true, Callback = function(on) win:SetBlur(on) end })
 appearance:Dropdown({ Name = "Blur scope", Options = {"Full screen", "Window only"}, Default = "Full screen", Callback = function(scope) win:SetBlurScope(scope) end })
-appearance:Dropdown({ Name = "Theme", Options = { "Black", "Graphite", "Plum", "Tide", "Pine", "Ember" }, Default = "Black", Callback = function(name) Spectre:SetTheme(name) end })
-appearance:Colorpicker({ Name = "Accent color", Default = Spectre.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
+appearance:Dropdown({ Name = "Theme", Options = { "Black", "Graphite", "Plum", "Tide", "Pine", "Ember" }, Default = "Black", Callback = function(name) Suture:SetTheme(name) end })
+appearance:Colorpicker({ Name = "Accent color", Default = Suture.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
 appearance:Input({ Name = "Game name", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
 
 local alerts = win:Tab("Notifications", "bell")
@@ -360,16 +364,16 @@ local duration = 3
 composer:Dropdown({ Name = "Type", Options = { "info", "success", "warning", "error" }, Callback = function(v) kind = v end })
 composer:Slider({ Name = "Duration", Min = 1, Max = 10, Step = 1, Default = 3, Suffix = " s", Callback = function(v) duration = v end })
 composer:Button({ Name = "Show notification", Callback = function()
-    Spectre:Notify({ Title = "Preview", Type = kind, Text = "Duration: " .. duration .. " s", Duration = duration })
+    Suture:Notify({ Title = "Preview", Type = kind, Text = "Duration: " .. duration .. " s", Duration = duration })
 end })
 local stress = alerts:Section("Rapid clicks", "Right")
 stress:Button({ Name = "Toggle 30 times", Callback = function()
     for i = 1, 30 do
-        Spectre:Notify({ Title = "Switch", Text = i % 2 == 0 and "Off" or "On", Duration = duration })
+        Suture:Notify({ Title = "Switch", Text = i % 2 == 0 and "Off" or "On", Duration = duration })
     end
 end })
 stress:Button({ Name = "Send 12 notifications", Callback = function()
-    for i = 1, 12 do Spectre:Notify({ Title = "Event " .. i, Text = "Capacity test", Duration = duration }) end
+    for i = 1, 12 do Suture:Notify({ Title = "Event " .. i, Text = "Capacity test", Duration = duration }) end
 end })
 
 local window = win:Tab("Window", "settings")
@@ -397,7 +401,7 @@ local function updatePicker()
 	if picker then picker.Destroy() end
 	picker = config:Dropdown({Name="Saved profiles", Options=names(), Default=selected, Callback=function(v) selected=v end})
 end
-local function message(detail) Spectre:Notify({Title="Profiles",Text=detail}) end
+local function message(detail) Suture:Notify({Title="Profiles",Text=detail}) end
 config:Button({Name="Save profile",Callback=function()
 	if win:SaveConfig(profileName) then selected=profileName updatePicker() message("Saved " .. selected)
 	else message("Save failed. Use 1–40 letters, numbers, spaces or dashes.") end
@@ -405,7 +409,7 @@ end})
 local function loadProfile(name)
 	if not win:LoadConfig(name) then return false end
 	local saved=game:GetService("HttpService"):JSONDecode(profiles[name])
-	if saved.Theme then Spectre:SetTheme(win.Flags.Theme) end
+	if saved.Theme then Suture:SetTheme(win.Flags.Theme) end
 	if saved["Accent color"] then win:SetAccent(win.Flags["Accent color"]) end
 	if saved["Blur scope"] then win:SetBlurScope(win.Flags["Blur scope"]) end
 	if saved["Background blur"]~=nil then win:SetBlur(win.Flags["Background blur"]) end

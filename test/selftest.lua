@@ -2,16 +2,16 @@
 	Suture  ·  self test + demo
 	Pegalo en tu executor (no en Studio, necesita loadstring):
 
-		loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/test/selftest.lua"))()
+		loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/suture/main/test/selftest.lua"))()
 
 	Imprime PASS/FAIL en la consola, abre una ventana demo con todos los
 	controles y un muro de iconos para ver cuales cargan.
 ]]
 
-local URL = "https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua"
+local URL = "https://raw.githubusercontent.com/0wmz/suture/main/Suture.lua"
 
-local Spectre = loadstring(game:HttpGet(URL))()
-assert(typeof(Spectre) == "table", "Suture no devolvio una tabla")
+local Suture = loadstring(game:HttpGet(URL))()
+assert(typeof(Suture) == "table", "Suture no devolvio una tabla")
 
 ------------------------------------------------------------------ console
 local passed, failed = 0, 0
@@ -32,16 +32,16 @@ local function guard(name, fn)
 	return check(name, ok, err)
 end
 
-check("version", type(Spectre.Version) == "string", Spectre.Version)
-check("flags table", type(Spectre.Flags) == "table")
-check("icon lookup", tostring(Spectre:GetIcon("x")):sub(1, 11) == "rbxassetid:")
-check("icon alias", Spectre:GetIcon("combat") ~= nil)
-check("unknown icon is nil", Spectre:GetIcon("no-such-icon") == nil)
+check("version", type(Suture.Version) == "string", Suture.Version)
+check("flags table", type(Suture.Flags) == "table")
+check("icon lookup", tostring(Suture:GetIcon("x")):sub(1, 11) == "rbxassetid:")
+check("icon alias", Suture:GetIcon("combat") ~= nil)
+check("unknown icon is nil", Suture:GetIcon("no-such-icon") == nil)
 
 -------------------------------------------------------------------- window
-local win = Spectre:CreateWindow({
+local win = Suture:CreateWindow({
 	Title      = "Suture Test",
-	Subtitle   = "v" .. Spectre.Version,
+	Subtitle   = "v" .. Suture.Version,
 	GameName   = (type(game.Name) == "string" and game.Name ~= "" and game.Name) or "Test Place",
 	ConfigName = "selftest",
 	Autosave   = false,
@@ -94,12 +94,12 @@ end)
 
 guard("flags synced", function()
 	aim.Set(true)
-	assert(Spectre.Flags.st_aim == true, "flag no se escribio")
+	assert(Suture.Flags.st_aim == true, "flag no se escribio")
 	aim.Set(false)
 end)
 
 guard("notify", function()
-	Spectre:Notify({ Title = "Self test", Text = "notificacion viva", Type = "success", Duration = 5 })
+	Suture:Notify({ Title = "Self test", Text = "notificacion viva", Type = "success", Duration = 5 })
 end)
 
 guard("minimize", function()
@@ -110,7 +110,7 @@ guard("minimize", function()
 end)
 
 guard("close destroys", function()
-	local throwaway = Spectre:CreateWindow({ Title = "Throwaway" })
+	local throwaway = Suture:CreateWindow({ Title = "Throwaway" })
 	throwaway:Tab("A"):Toggle({ Name = "x", Flag = "st_throw" })
 	throwaway:Close()
 	task.wait(0.5)
@@ -119,15 +119,15 @@ end)
 
 about:Paragraph({
 	Title = "Resultado",
-	Text = string.format("%d checks OK, %d fallos. Version %s.", passed, failed, Spectre.Version),
+	Text = string.format("%d checks OK, %d fallos. Version %s.", passed, failed, Suture.Version),
 })
 
-about:Label({ Text = "Iconos resueltos", Value = tostring(Spectre:GetIcon("swords") ~= nil and "si" or "no") })
+about:Label({ Text = "Iconos resueltos", Value = tostring(Suture:GetIcon("swords") ~= nil and "si" or "no") })
 about:Divider()
 
 ----------------------------------------------------------------- icon wall
 local wallGui = Instance.new("ScreenGui")
-wallGui.Name = "Spectre_IconWall"
+wallGui.Name = "Suture_IconWall"
 wallGui.ResetOnSpawn = false
 wallGui.DisplayOrder = 999998
 wallGui.Enabled = false
@@ -214,7 +214,7 @@ local names = {
 
 local missing = {}
 for index, name in ipairs(names) do
-	local asset = Spectre:GetIcon(name)
+	local asset = Suture:GetIcon(name)
 	local cell = Instance.new("Frame")
 	cell.BackgroundColor3 = Color3.fromRGB(10, 10, 11)
 	cell.BorderSizePixel = 0
@@ -265,7 +265,7 @@ right:Button({
 	Icon = "power",
 	Callback = function()
 		wallGui:Destroy()
-		Spectre:Unload()
+		Suture:Unload()
 	end,
 })
 
@@ -277,4 +277,4 @@ if failed > 0 then
 	warn("Revisa los FAIL de arriba y pasame el nombre del check.")
 end
 
-return Spectre
+return Suture

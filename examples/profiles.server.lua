@@ -3,7 +3,7 @@ local Players = game:GetService("Players")
 local storage = game:GetService("DataStoreService"):GetDataStore("SpectreProfilesV1")
 local http = game:GetService("HttpService")
 local remote = Instance.new("RemoteFunction")
-remote.Name = "SpectreProfiles"
+remote.Name = "SutureProfiles"
 local sessions = {}
 local function flush(player, state)
 	if state.writing or not next(state.pending) then return end

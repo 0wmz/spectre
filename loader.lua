@@ -5,8 +5,8 @@
 ]]
 
 local MIRRORS = {
-	"https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua",
-	"https://cdn.jsdelivr.net/gh/0wmz/spectre@main/Spectre.lua",
+	"https://raw.githubusercontent.com/0wmz/suture/main/Suture.lua",
+	"https://cdn.jsdelivr.net/gh/0wmz/suture@main/Suture.lua",
 }
 
 local source
@@ -25,14 +25,14 @@ if not source then
 	error("[Suture] could not download the library")
 end
 
-local Spectre = loadstring(source)()
-if typeof(Spectre) ~= "table" then
+local Suture = loadstring(source)()
+if typeof(Suture) ~= "table" then
 	error("[Suture] the library did not return a table")
 end
 
-local win = Spectre:CreateWindow({
+local win = Suture:CreateWindow({
 	Title    = "Suture",
-	Subtitle = "v" .. Spectre.Version,
+	Subtitle = "v" .. Suture.Version,
 	GameName = "Your game",        -- placa del footer
 	ConfigName = "default",       -- opcional: guarda/carga ajustes
 	Autosave = false,
@@ -44,7 +44,7 @@ local sec = tab:Section("General")
 sec:Button({
 	Name = "Test notification",
 	Callback = function()
-		Spectre:Notify({ Title = "Suture", Text = "UI loaded", Type = "success", Duration = 4 })
+		Suture:Notify({ Title = "Suture", Text = "UI loaded", Type = "success", Duration = 4 })
 	end,
 })
 
@@ -57,4 +57,4 @@ sec:Toggle({
 	end,
 })
 
-return Spectre
+return Suture

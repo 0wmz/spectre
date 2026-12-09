@@ -7,10 +7,10 @@
 	X closes the UI, the minus collapses it to the floating button.
 
 	Load:
-		local Spectre = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/spectre/main/Spectre.lua"))()
+		local Suture = loadstring(game:HttpGet("https://raw.githubusercontent.com/0wmz/suture/main/Suture.lua"))()
 
 	Build:
-		local win = Spectre:CreateWindow({
+		local win = Suture:CreateWindow({
 			Title    = "My Hub",
 			Subtitle = "v1.0",
 			GameName = "Grow a Garden",   -- footer plaque, optional
@@ -572,7 +572,7 @@ end
 
 local function newScreenGui(name)
 	local gui = Instance.new("ScreenGui")
-	gui.Name = name or "Spectre"
+	gui.Name = name or "Suture"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -622,7 +622,7 @@ local function ensureNotify()
 	end
 
 	if not notifyGui or not notifyGui.Parent then
-		notifyGui = newScreenGui("Spectre_Notifications")
+		notifyGui = newScreenGui("Suture_Notifications")
 		notifyGui.DisplayOrder = 1000000
 	end
 
@@ -755,7 +755,7 @@ end
 -- config filesystem
 -- ===========================================================================
 
-local CONFIG_DIR = "Spectre"
+local CONFIG_DIR = "Suture"
 
 local function fsReady()
 	return typeof(writefile) == "function"
@@ -805,7 +805,7 @@ local TWO_COLUMN_WIDTH = 744
 -- Project a camera-local glass pane onto the window. No game parts are modified.
 local function windowBlur(body)
     local pane = Instance.new("Part")
-    pane.Name = "SpectreWindowGlass"
+    pane.Name = "SutureWindowGlass"
     pane.Anchored = true
     pane.CanCollide = false
     pane.CanTouch = false
@@ -814,7 +814,7 @@ local function windowBlur(body)
     pane.Material = Enum.Material.Glass
     pane.Transparency = 0.999
     local focus = Instance.new("DepthOfFieldEffect")
-    focus.Name = "SpectreWindowFocus"
+    focus.Name = "SutureWindowFocus"
     focus.FocusDistance = 1.5
     focus.InFocusRadius = 0.3
     focus.NearIntensity = 1
@@ -893,7 +893,7 @@ local function makeWindow(props)
 		win._height = math.clamp(preferredHeight, 1, math.max(1, view.Y - 16))
 	end
 	fitDimensions()
-	win.Gui = newScreenGui(props.GuiName or "Spectre")
+	win.Gui = newScreenGui(props.GuiName or "Suture")
 
 	local root = make("Frame", {
 		Parent = win.Gui,
@@ -935,7 +935,7 @@ local function makeWindow(props)
 		ZIndex = 1,
 	})
 	body.BackgroundTransparency = 0.36
-	local blur = make("BlurEffect", { Name = "SpectreBlur", Size = 0, Parent = game:GetService("Lighting") })
+	local blur = make("BlurEffect", { Name = "SutureBlur", Size = 0, Parent = game:GetService("Lighting") })
 	local blurEnabled = props.Blur ~= false
 	local scope = props.BlurScope == "Window only" and "Window only" or "Full screen"
 	local stopWindowBlur
@@ -988,7 +988,7 @@ local function makeWindow(props)
 	})
 
 	local logo = make("Frame", {
-		Parent = topbar, Name = "SpectreMark", BackgroundTransparency = 1,
+		Parent = topbar, Name = "SutureMark", BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0),
 		Size = UDim2.fromOffset(30, 30), ZIndex = 6,
 	})
@@ -1388,7 +1388,7 @@ local function makeWindow(props)
 	end)
 	if measured and bounds then capsuleTextWidth = math.clamp(math.ceil(bounds.X) + 10, 30, 160) end
 	local openButton = textButton(win.Gui, {
-		Name = "Spectre_OpenButton",
+		Name = "Suture_OpenButton",
 		Text = "",
 		BackgroundColor3 = Color3.new(1,1,1),
 		BackgroundTransparency = 0.09,
@@ -1413,7 +1413,7 @@ local function makeWindow(props)
 	make("UIListLayout", { Parent = brandGroup, FillDirection = Enum.FillDirection.Horizontal,
 		VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0,7) })
 	local emblem = make("Frame", {
-		Parent = brandGroup, Name = "SpectreMark", BackgroundTransparency = 1,
+		Parent = brandGroup, Name = "SutureMark", BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 11, 0.5, 0),
 		Size = UDim2.fromOffset(20, 20), LayoutOrder = 1, ZIndex = 51,
 	})
@@ -2274,7 +2274,11 @@ local function makeWindow(props)
 		end
 		local ok, raw
 		if props.ProfileStore then ok, raw = pcall(props.ProfileStore.Load, name)
-		else ok, raw = pcall(readfile, configPath(name)) end
+		else
+			local path = configPath(name)
+			ok, raw = pcall(readfile, path)
+			if not ok then ok, raw = pcall(readfile, (path:gsub("^Suture", "Spectre"))) end
+		end
 		if not ok or not raw then
 			return false
 		end

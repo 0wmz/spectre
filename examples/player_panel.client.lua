@@ -303,49 +303,6 @@ for i,action in ipairs({"Rejoin","Hop","Lowest","Job ID"}) do
         if action == "Job ID" then showId() else travel(action) end
     end)
 end
-local pill = win.OpenButton
-local island = Instance.new("CanvasGroup")
-island.Name = "SessionPreview"
-island.AnchorPoint = Vector2.new(0.5,0)
-island.BackgroundColor3 = Color3.fromRGB(18,20,24)
-island.BackgroundTransparency = 0.18
-island.BorderSizePixel = 0
-island.ZIndex = 55
-island.Visible = false
-island.Parent = win.Gui
-Instance.new("UICorner",island).CornerRadius = UDim.new(0,14)
-local who = caption(island,player.DisplayName,17,14,7,UDim2.new(1,-28,0,0),23,true)
-who.ZIndex = 56
-local stats = caption(island,"",14,14,32,UDim2.new(1,-28,0,0),21,false)
-stats.ZIndex = 56
-local context = caption(island,"",13,14,56,UDim2.new(1,-28,0,0),20,false)
-context.ZIndex = 56
-local function layoutIsland()
-    local area = win.Gui.AbsoluteSize
-    local w = math.min(290,math.max(1,area.X-12))
-    local pos,size = pill.AbsolutePosition,pill.AbsoluteSize
-    local anchor = pos-win.Gui.AbsolutePosition
-    local x = math.clamp(anchor.X+size.X/2,w/2,area.X-w/2)
-    local y = anchor.Y+size.Y+5
-    if y+84>area.Y then y=math.max(0,anchor.Y-89) end
-    island.Size = UDim2.fromOffset(w,84)
-    island.Position = UDim2.fromOffset(x,y)
-end
-local function previewText()
-    stats.Text = fpsLabel.Text.."   ·   "..pingLabel.Text.."   ·   "..timeLabel.Text
-    context.Text = playersLabel.Text.."/"..capacity.Text.." players   ·   "..(win.ActiveTab and win.ActiveTab.Name or "Home")
-end
-pill.MouseEnter:Connect(function()
-    if not game:GetService("UserInputService").MouseEnabled or not pill.Visible then return end
-    layoutIsland()
-    previewText()
-    island.GroupTransparency = 1
-    island.Visible = true
-    game:GetService("TweenService"):Create(island,TweenInfo.new(0.22),{GroupTransparency=0}):Play()
-end)
-pill.MouseLeave:Connect(function() island.Visible=false end)
-pill:GetPropertyChangedSignal("Visible"):Connect(function() if not pill.Visible then island.Visible=false end end)
-pill:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() if island.Visible then layoutIsland() end end)
 local frames, elapsed, started = 0,0,os.clock()
 local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(dt)
     frames,elapsed = frames+1,elapsed+dt
@@ -360,7 +317,8 @@ local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(d
     timeLabel.Text = string.format("%d:%02d",math.floor(seconds/60),seconds%60)
     placeName.Text = win.GameName or "Local place"
     fpsLabel.TextColor3 = fpsColor(fps)
-    if island.Visible then previewText() end
+    win:SetPillPreview(player.DisplayName, fpsLabel.Text.."   /   "..pingLabel.Text.."   /   "..timeLabel.Text,
+        playersLabel.Text.."/"..capacity.Text.." players    |    "..(win.ActiveTab and win.ActiveTab.Name or "Home"))
     if ok then
         local ms = ping*1000
         pingLabel.TextColor3 = ms < 90 and good or ms < 180 and fair or poor

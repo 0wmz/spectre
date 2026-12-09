@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.21.0"
+Lib.Version = "1.22.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -1500,6 +1500,72 @@ local function makeWindow(props)
 		return currentViewport()
 	end
 
+	local compactSize = openButton.Size
+	openButton.ClipsDescendants = true
+	local shellCorner = openButton:FindFirstChildOfClass("UICorner")
+	local phase = make("NumberValue", { Parent = openButton, Name = "Expansion", Value = 0 })
+	local details = make("CanvasGroup", {
+		Parent = openButton, Name = "SessionPreview", BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1,1), GroupTransparency = 1, Visible = false, ZIndex = 52,
+	})
+	local function previewLabel(name, fontSize, position, size, alignment)
+		return textLabel(details, {
+			Name = name, Text = "", TextSize = fontSize, Position = position, Size = size,
+			TextXAlignment = alignment, TextColor3 = Lib.Theme.SubText,
+			TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 53,
+		})
+	end
+	local identity = previewLabel("Player",14,UDim2.fromScale(0.49,0),UDim2.new(0.51,-16,0,40),Enum.TextXAlignment.Right)
+	local readings = previewLabel("Performance",16,UDim2.fromOffset(17,40),UDim2.new(1,-34,0,24),Enum.TextXAlignment.Left)
+	readings.Font = Enum.Font.GothamMedium
+	local context = previewLabel("Session",13,UDim2.fromOffset(17,67),UDim2.new(1,-34,0,21),Enum.TextXAlignment.Left)
+	local expanded, motion = false,nil
+
+	function win:SetPillPreview(name, metrics, session)
+		identity.Text = name or self.Title
+		readings.Text = metrics or self.GameName or ""
+		context.Text = session or (self.ActiveTab and self.ActiveTab.Name or "")
+	end
+	win:SetPillPreview(Players.LocalPlayer and Players.LocalPlayer.DisplayName)
+	local function drawPill()
+		local t = phase.Value
+		local area = screenSize()
+		local w0,h0 = compactSize.X.Offset,compactSize.Y.Offset
+		local w = w0+(math.min(304,area.X-8)-w0)*t
+		local h = h0+(math.min(100,area.Y-8)-h0)*t
+		w,h = math.max(1,w),math.max(1,h)
+		local pos = openButton.Position
+		local x = pos.X.Scale*area.X+pos.X.Offset
+		local y = pos.Y.Scale*area.Y+pos.Y.Offset
+		local left = math.clamp(x-w/2,0,math.max(0,area.X-w))
+		local top = math.clamp(y-h0/2,0,math.max(0,area.Y-h))
+		openButton.AnchorPoint = Vector2.new((x-left)/w,(y-top)/h)
+		openButton.Size = UDim2.fromOffset(w,h)
+		shellCorner.CornerRadius = UDim.new(0,h0/2-4*t)
+		brandGroup.AnchorPoint = Vector2.new(0.5*(1-t),0.5)
+		brandGroup.Position = UDim2.new(0.5*(1-t),16*t,0,h0/2+(20-h0/2)*t)
+		details.Visible = t>0.005
+		details.GroupTransparency = 1-t*t
+		details.Position = UDim2.fromOffset(0,6*(1-t))
+	end
+	function win:SetPillExpanded(state)
+		state = state == true and openButton.Visible
+		if expanded == state then return end
+		expanded = state
+		if motion then motion:Cancel() end
+		motion = tween(phase,{Value=state and 1 or 0},state and 0.42 or 0.36,Enum.EasingStyle.Quint)
+	end
+	phase:GetPropertyChangedSignal("Value"):Connect(drawPill)
+	openButton:GetPropertyChangedSignal("Position"):Connect(function() if phase.Value>0 then drawPill() end end)
+	win.Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if phase.Value>0 then drawPill() end end)
+	openButton:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not openButton.Visible then
+			expanded = false
+			if motion then motion:Cancel() end
+			phase.Value = 0
+		end
+	end)
+
 	local function rootCenter()
 		local screen = screenSize()
 		return Vector2.new(
@@ -1668,10 +1734,10 @@ local function makeWindow(props)
 		if math.abs(delta.X) > 6 or math.abs(delta.Y) > 6 then
 			obMoved = true
 		end
-		local half = openButton.AbsoluteSize / 2
+		local half = Vector2.new(compactSize.X.Offset,compactSize.Y.Offset) / 2
 		obGoal = Vector2.new(
-			math.clamp(obOrigin.X + delta.X, half.X + 4, screen.X - half.X - 4),
-			math.clamp(obOrigin.Y + delta.Y, half.Y + 4, screen.Y - half.Y - 4)
+			math.clamp(obOrigin.X + delta.X, math.min(half.X + 4,screen.X/2), math.max(screen.X/2,screen.X - half.X - 4)),
+			math.clamp(obOrigin.Y + delta.Y, math.min(half.Y + 4,screen.Y/2), math.max(screen.Y/2,screen.Y - half.Y - 4))
 		)
 	end)
 
@@ -1694,11 +1760,13 @@ local function makeWindow(props)
 	end)
 	openButton.MouseEnter:Connect(function()
 		tween(openButton, { BackgroundTransparency = 0.02 }, 0.15)
-		openStroke.Color = Lib.Theme.Accent
+		tween(openStroke, { Color = Lib.Theme.Accent }, 0.25)
+		if UserInputService.MouseEnabled then win:SetPillExpanded(true) end
 	end)
 	openButton.MouseLeave:Connect(function()
 		tween(openButton, { BackgroundTransparency = 0.09 }, 0.15)
-		openStroke.Color = Lib.Theme.StrokeHover
+		tween(openStroke, { Color = Lib.Theme.StrokeHover }, 0.28)
+		win:SetPillExpanded(false)
 	end)
 
 	-- viewport changes -----------------------------------------------------

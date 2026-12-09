@@ -112,7 +112,7 @@ wash.Color = ColorSequence.new(Color3.fromRGB(110,124,148),Color3.fromRGB(215,22
 caption(hero,"WELCOME BACK",13,20,13,UDim2.new(1,-122,0,0),22,false)
 caption(hero,player.DisplayName,32,18,36,UDim2.new(1,-124,0,0),42,true)
 caption(hero,"@"..player.Name,16,20,80,UDim2.new(1,-120,0,0),22,false)
-caption(hero,"Runtime  "..Spectre:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false)
+caption(hero, "Executor  "..Spectre:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false)
 local avatar = picture(hero,"rbxthumb://type=AvatarBust&id="..player.UserId.."&w=150&h=150",100)
 avatar.AnchorPoint = Vector2.new(1,1)
 avatar.Position = UDim2.new(1,-10,1,0)
@@ -210,13 +210,142 @@ local function drawHistory()
     tip.Visible = true
 end
 graph:GetPropertyChangedSignal("AbsoluteSize"):Connect(drawHistory)
-local place = card("Experience",84,3)
+local place = card("Experience",148,3)
 local icon = picture(place,game.GameId == 0 and Spectre:GetIcon("gamepad") or "rbxthumb://type=GameIcon&id="..game.GameId.."&w=150&h=150",52)
 icon.Position = UDim2.fromOffset(14,16)
 Instance.new("UICorner",icon).CornerRadius = UDim.new(0,10)
 local placeName = caption(place,win.GameName or "Local place",22,78,12,UDim2.new(1,-90,0,0),32,true)
 caption(place,"Place ID  "..game.PlaceId,15,78,48,UDim2.new(1,-90,0,0),24,false)
-place.Visible = game.PlaceId > 0
+local teleport = game:GetService("TeleportService")
+local function notice(message) Spectre:Notify({Title="Server",Text=message}) end
+local idBox = Instance.new("TextBox")
+idBox.Size = UDim2.new(1,-28,0,32)
+idBox.Position = UDim2.fromOffset(14,148)
+idBox.BackgroundTransparency = 0.6
+idBox.BackgroundColor3 = Color3.fromRGB(30,33,40)
+idBox.TextColor3 = Color3.fromRGB(230,232,237)
+idBox.Font = Enum.Font.Gotham
+idBox.TextSize = 14
+idBox.TextEditable = false
+idBox.ClearTextOnFocus = false
+idBox.Text = game.JobId
+idBox.Visible = false
+idBox.ZIndex = 12
+idBox.Parent = place
+Instance.new("UICorner",idBox).CornerRadius = UDim.new(0,8)
+local function showId()
+    if game.JobId == "" then notice("No server ID in this session.") return end
+    if type(setclipboard) == "function" and pcall(setclipboard,game.JobId) then notice("Server ID copied.") return end
+    place.Size = UDim2.new(1,-6,0,190)
+    idBox.Visible = true
+    idBox:CaptureFocus()
+    idBox.CursorPosition = #idBox.Text+1
+    idBox.SelectionStart = 1
+end
+local busy = false
+local function travel(action)
+    if game:GetService("RunService"):IsStudio() then notice("Open the published experience to switch servers.") return end
+    if busy then return end
+    busy = true
+    local ok,result = pcall(function()
+        local target = game.JobId
+        if action ~= "Rejoin" then
+            local directory = game.ReplicatedStorage:FindFirstChild("SpectreServerDirectory")
+            local candidates
+            if directory then
+                candidates = directory:InvokeServer()
+            else
+                local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId)
+                local fetched,body = pcall(function() return game:HttpGet(url) end)
+                if not fetched then return "Server directory unavailable." end
+                candidates = game:GetService("HttpService"):JSONDecode(body).data
+            end
+            local options = {}
+            for _,server in ipairs(candidates or {}) do
+                if server.id ~= game.JobId and server.playing < server.maxPlayers then table.insert(options,server) end
+            end
+            if #options == 0 then return "No other public server available." end
+            table.sort(options,function(a,b) return a.playing < b.playing end)
+            target = options[action == "Lowest" and 1 or math.random(#options)].id
+        end
+        teleport:TeleportToPlaceInstance(game.PlaceId,target,player)
+    end)
+    if not ok or result then
+        busy = false
+        notice(ok and result or "Unable to join the server.")
+    else
+        task.delay(8,function() busy=false end)
+    end
+end
+local failure = teleport.TeleportInitFailed:Connect(function(who)
+    if who == player and busy then busy=false notice("Teleport failed. Try another server.") end
+end)
+win.Gui.Destroying:Connect(function() failure:Disconnect() end)
+for i,action in ipairs({"Rejoin","Hop","Lowest","Job ID"}) do
+    local button = Instance.new("TextButton")
+    button.Name = action
+    button.BackgroundColor3 = Color3.fromRGB(46,51,60)
+    button.BackgroundTransparency = 0.56
+    button.Size = UDim2.new(0.25,-8,0,56)
+    button.Position = UDim2.new((i-1)/4,4,0,84)
+    button.Text = ""
+    button.ZIndex = 11
+    button.Parent = place
+    Instance.new("UICorner",button).CornerRadius = UDim.new(0,9)
+    local glyph = picture(button,Spectre:GetIcon(({"refresh-cw","plane","users","copy"})[i]),17)
+    glyph.AnchorPoint = Vector2.new(0.5,0)
+    glyph.Position = UDim2.new(0.5,0,0,7)
+    glyph.ZIndex = 12
+    local label = caption(button,action,14,0,27,UDim2.fromScale(1,0),22,false)
+    label.TextXAlignment = Enum.TextXAlignment.Center
+    label.ZIndex = 12
+    button.Activated:Connect(function()
+        if action == "Job ID" then showId() else travel(action) end
+    end)
+end
+local pill = win.OpenButton
+local island = Instance.new("CanvasGroup")
+island.Name = "SessionPreview"
+island.AnchorPoint = Vector2.new(0.5,0)
+island.BackgroundColor3 = Color3.fromRGB(18,20,24)
+island.BackgroundTransparency = 0.18
+island.BorderSizePixel = 0
+island.ZIndex = 55
+island.Visible = false
+island.Parent = win.Gui
+Instance.new("UICorner",island).CornerRadius = UDim.new(0,14)
+local who = caption(island,player.DisplayName,17,14,7,UDim2.new(1,-28,0,0),23,true)
+who.ZIndex = 56
+local stats = caption(island,"",14,14,32,UDim2.new(1,-28,0,0),21,false)
+stats.ZIndex = 56
+local context = caption(island,"",13,14,56,UDim2.new(1,-28,0,0),20,false)
+context.ZIndex = 56
+local function layoutIsland()
+    local area = win.Gui.AbsoluteSize
+    local w = math.min(290,math.max(1,area.X-12))
+    local pos,size = pill.AbsolutePosition,pill.AbsoluteSize
+    local anchor = pos-win.Gui.AbsolutePosition
+    local x = math.clamp(anchor.X+size.X/2,w/2,area.X-w/2)
+    local y = anchor.Y+size.Y+5
+    if y+84>area.Y then y=math.max(0,anchor.Y-89) end
+    island.Size = UDim2.fromOffset(w,84)
+    island.Position = UDim2.fromOffset(x,y)
+end
+local function previewText()
+    stats.Text = fpsLabel.Text.."   ·   "..pingLabel.Text.."   ·   "..timeLabel.Text
+    context.Text = playersLabel.Text.."/"..capacity.Text.." players   ·   "..(win.ActiveTab and win.ActiveTab.Name or "Home")
+end
+pill.MouseEnter:Connect(function()
+    if not game:GetService("UserInputService").MouseEnabled or not pill.Visible then return end
+    layoutIsland()
+    previewText()
+    island.GroupTransparency = 1
+    island.Visible = true
+    game:GetService("TweenService"):Create(island,TweenInfo.new(0.22),{GroupTransparency=0}):Play()
+end)
+pill.MouseLeave:Connect(function() island.Visible=false end)
+pill:GetPropertyChangedSignal("Visible"):Connect(function() if not pill.Visible then island.Visible=false end end)
+pill:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() if island.Visible then layoutIsland() end end)
 local frames, elapsed, started = 0,0,os.clock()
 local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(dt)
     frames,elapsed = frames+1,elapsed+dt
@@ -231,6 +360,7 @@ local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(d
     timeLabel.Text = string.format("%d:%02d",math.floor(seconds/60),seconds%60)
     placeName.Text = win.GameName or "Local place"
     fpsLabel.TextColor3 = fpsColor(fps)
+    if island.Visible then previewText() end
     if ok then
         local ms = ping*1000
         pingLabel.TextColor3 = ms < 90 and good or ms < 180 and fair or poor

@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Spectre"
-Lib.Version = "1.20.0"
+Lib.Version = "1.21.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -990,7 +990,7 @@ local function makeWindow(props)
 	local logo = make("Frame", {
 		Parent = topbar, Name = "SpectreMark", BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0),
-		Size = UDim2.fromOffset(24, 24), ZIndex = 6,
+		Size = UDim2.fromOffset(30, 30), ZIndex = 6,
 	})
 
 	local titleLabel = textLabel(topbar, {
@@ -998,7 +998,7 @@ local function makeWindow(props)
 		Text = win.Title,
 		Font = Enum.Font.GothamBold,
 		TextSize = 16,
-		Position = UDim2.new(0, 46, 0, 7),
+		Position = UDim2.new(0, 52, 0, 7),
 		Size = UDim2.new(0.45, -48, 0, 18),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 6,
@@ -1009,7 +1009,7 @@ local function makeWindow(props)
 		Text = win.Subtitle,
 		TextSize = 15,
 		TextColor3 = Lib.Theme.Dim,
-		Position = UDim2.new(0, 46, 0, 24),
+		Position = UDim2.new(0, 52, 0, 24),
 		Size = UDim2.new(0.45, -48, 0, 14),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 6,
@@ -1175,7 +1175,7 @@ local function makeWindow(props)
 			local pos = tab.Button.AbsolutePosition - origin
 			local start = horizontal and pos.X or pos.Y
 			local length = horizontal and tab.Button.AbsoluteSize.X or tab.Button.AbsoluteSize.Y
-			if start+length <= 1 then before = before+1 elseif start >= width-1 then after=after+1 end
+			if start < -1 then before = before+1 elseif start+length > width+1 then after=after+1 end
 		end
 		prevTabs.Visible, nextTabs.Visible = before>0, after>0
 		prevTabs.Position = horizontal and UDim2.fromOffset(0,5) or UDim2.new(0.5,-22,0,0)
@@ -1215,7 +1215,7 @@ local function makeWindow(props)
 		BackgroundColor3 = Lib.Theme.Stroke,
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(160, 46),
+		Position = UDim2.fromOffset(190, 46),
 		Size = UDim2.new(0, 1, 1, -74),
 		ZIndex = 4,
 	})
@@ -1226,13 +1226,13 @@ local function makeWindow(props)
 		searchBox.Size = UDim2.fromOffset(math.clamp(win._width * 0.30, 80, 210), TOUCH and 36 or 32)
 		local narrow = win._width < TWO_COLUMN_WIDTH
 		sidebar.Position = UDim2.fromOffset(10, narrow and 54 or 58)
-		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 140, 1, -86 - reserve)
+		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 170, 1, -86 - reserve)
 		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 		sideList.AutomaticCanvasSize = narrow and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
 		sideList.ScrollingDirection = narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
 		divider.Visible = not narrow and not win.Collapsed
-		content.Position = UDim2.fromOffset(narrow and 14 or 172, narrow and 106 or 58)
-		content.Size = narrow and UDim2.new(1, -28, 1, -144 - reserve) or UDim2.new(1, -188, 1, -98 - reserve)
+		content.Position = UDim2.fromOffset(narrow and 14 or 202, narrow and 106 or 58)
+		content.Size = narrow and UDim2.new(1, -28, 1, -144 - reserve) or UDim2.new(1, -218, 1, -98 - reserve)
 	end
 	layoutNavigation()
 
@@ -2005,7 +2005,7 @@ local function makeWindow(props)
 		}
 		function tab:_layout()
 			local compact = win._width < TWO_COLUMN_WIDTH
-			button.Size = compact and UDim2.fromOffset(126, 36) or UDim2.new(1, -2, 0, TOUCH and 36 or 32)
+			button.Size = compact and UDim2.fromOffset(154, 36) or UDim2.new(1, -2, 0, TOUCH and 36 or 32)
 			self.Compact = compact
 			self.Columns.Right.Visible = not compact
 			self.Columns.Left.Size = UDim2.new(compact and 1 or 0.5, compact and 0 or -6, 1, 0)
@@ -2041,6 +2041,7 @@ local function makeWindow(props)
 		end)
 
 		table.insert(self.Tabs, tab)
+		task.defer(function() if not self._destroyed then updateOverflow() end end)
 		if #self.Tabs == 1 then self:SelectTab(tab) end
 		return tab
 	end

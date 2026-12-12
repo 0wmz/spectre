@@ -52,35 +52,7 @@ local win = Suture:CreateWindow({
 })
 
 local home = win:Tab("Home", "house")
-local feed = Instance.new("ScrollingFrame")
-feed.Name = "Dashboard"
-feed.Size = UDim2.fromScale(1,1)
-feed.BackgroundTransparency = 1
-feed.BorderSizePixel = 0
-feed.ScrollBarThickness = 3
-feed.CanvasSize = UDim2.new()
-feed.AutomaticCanvasSize = Enum.AutomaticSize.Y
-feed.ZIndex = 8
-feed.Parent = home.Page
-Suture:StyleScroll(feed)
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0,12)
-layout.SortOrder = Enum.SortOrder.LayoutOrder
-layout.Parent = feed
-
-local function card(name,height,order)
-    local panel = Instance.new("Frame")
-    panel.Name = name
-    panel.Size = UDim2.new(1,-6,0,height)
-    panel.BackgroundColor3 = Color3.fromRGB(17,19,24)
-    panel.BackgroundTransparency = 0.47
-    panel.BorderSizePixel = 0
-    panel.LayoutOrder = order
-    panel.ZIndex = 9
-    panel.Parent = feed
-    Instance.new("UICorner",panel).CornerRadius = UDim.new(0,14)
-    return panel
-end
+local card = home:Dashboard()
 local function caption(parent,value,size,x,y,width,height,strong)
     local t = Instance.new("TextLabel")
     t.Text = value
@@ -106,25 +78,26 @@ local function picture(parent,url,size)
     img.Parent = parent
     return img
 end
-local hero = card("Player",142,1)
+local hero = card("Player",142,122)
 local wash = Instance.new("UIGradient",hero)
 hero.BackgroundColor3 = Color3.fromRGB(24,27,33)
 wash.Color = ColorSequence.new(Color3.fromRGB(110,124,148),Color3.fromRGB(215,222,235))
-caption(hero,"WELCOME BACK",13,20,13,UDim2.new(1,-122,0,0),22,false)
-caption(hero,player.DisplayName,32,18,36,UDim2.new(1,-124,0,0),42,true)
-caption(hero,"@"..player.Name,16,20,80,UDim2.new(1,-120,0,0),22,false)
-caption(hero, "Executor  "..Suture:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false)
+caption(hero,"WELCOME BACK",13,20,13,UDim2.new(1,-122,0,0),22,false).Position = UDim2.new(0,20,0.3,-29.6)
+caption(hero,player.DisplayName,32,18,36,UDim2.new(1,-124,0,0),42,true).Position = UDim2.new(0,18,0.4,-20.8)
+caption(hero,"@"..player.Name,16,20,80,UDim2.new(1,-120,0,0),22,false).Position = UDim2.new(0,20,0.65,-12.3)
+caption(hero, "Executor  "..Suture:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false).Position = UDim2.new(0,20,0.8,-5.6)
 local avatar = picture(hero,"rbxthumb://type=AvatarBust&id="..player.UserId.."&w=150&h=150",100)
 avatar.AnchorPoint = Vector2.new(1,1)
 avatar.Position = UDim2.new(1,-10,1,0)
 
-local metrics = card("LivePerformance",234,2)
+local metrics = card("LivePerformance",234,200)
 local function metric(title,x,y,w)
     local width = UDim2.new(w,-12,0,0)
     local key = caption(metrics,title,13,0,y,width,18,false)
-    key.Position = UDim2.new(x,16,0,y)
+    local bottom = y == 174
+    key.Position = UDim2.new(x,16,bottom and 1 or 0,bottom and -60 or y)
     local value = caption(metrics,"—",25,0,y+18,width,34,true)
-    value.Position = UDim2.new(x,16,0,y+18)
+    value.Position = UDim2.new(x,16,bottom and 1 or 0,bottom and -42 or y+18)
     return value
 end
 local fpsLabel = metric("FRAME RATE",0,10,0.5)
@@ -145,8 +118,8 @@ end
 local graph = Instance.new("Frame")
 graph.Name = "FrameHistory"
 graph.BackgroundTransparency = 1
-graph.Position = UDim2.fromOffset(48,85)
-graph.Size = UDim2.new(1,-68,0,54)
+graph.Position = UDim2.new(0,48,0.5,-32)
+graph.Size = UDim2.new(1,-68,0.5,-63)
 graph.Parent = metrics
 local ceilingLabel
 for _,level in ipairs({0,0.5,1}) do
@@ -165,9 +138,9 @@ for _,level in ipairs({0,0.5,1}) do
         if level == 0 then ceilingLabel = label end
     end
 end
-caption(graph,"30s ago",12,0,58,UDim2.fromScale(0.5,0),18,false)
+caption(graph,"30s ago",12,0,58,UDim2.fromScale(0.5,0),18,false).Position = UDim2.new(0,0,1,4)
 local nowLabel = caption(graph,"Now",12,0,58,UDim2.fromScale(0.5,0),18,false)
-nowLabel.Position = UDim2.new(0.5,0,0,58)
+nowLabel.Position = UDim2.new(0.5,0,1,4)
 nowLabel.TextXAlignment = Enum.TextXAlignment.Right
 local segments, samples = {}, {}
 local function traceMark(name)
@@ -211,12 +184,12 @@ local function drawHistory()
     tip.Visible = true
 end
 graph:GetPropertyChangedSignal("AbsoluteSize"):Connect(drawHistory)
-local place = card("Experience",148,3)
+local place, resizePlace = card("Experience",148,138)
 local icon = picture(place,game.GameId == 0 and Suture:GetIcon("gamepad") or "rbxthumb://type=GameIcon&id="..game.GameId.."&w=150&h=150",52)
 icon.Position = UDim2.fromOffset(14,16)
 Instance.new("UICorner",icon).CornerRadius = UDim.new(0,10)
 local placeName = caption(place,win.GameName or "Local place",22,78,12,UDim2.new(1,-90,0,0),32,true)
-caption(place,"Place ID  "..game.PlaceId,15,78,48,UDim2.new(1,-90,0,0),24,false)
+local placeId = caption(place,"Place ID  "..game.PlaceId,15,78,48,UDim2.new(1,-90,0,0),24,false)
 local teleport = game:GetService("TeleportService")
 local function notice(message) Suture:Notify({Title="Server",Text=message}) end
 local idBox = Instance.new("TextBox")
@@ -237,7 +210,6 @@ Instance.new("UICorner",idBox).CornerRadius = UDim.new(0,8)
 local function showId()
     if game.JobId == "" then notice("No server ID in this session.") return end
     if type(setclipboard) == "function" and pcall(setclipboard,game.JobId) then notice("Server ID copied.") return end
-    place.Size = UDim2.new(1,-6,0,190)
     idBox.Visible = true
     idBox:CaptureFocus()
     idBox.CursorPosition = #idBox.Text+1
@@ -282,13 +254,14 @@ local failure = teleport.TeleportInitFailed:Connect(function(who)
     if who == player and busy then busy=false notice("Teleport failed. Try another server.") end
 end)
 win.Gui.Destroying:Connect(function() failure:Disconnect() end)
+local buttons = {}
 for i,action in ipairs({"Rejoin","Hop","Lowest","Job ID"}) do
     local button = Instance.new("TextButton")
     button.Name = action
     button.BackgroundColor3 = Color3.fromRGB(46,51,60)
     button.BackgroundTransparency = 0.56
     button.Size = UDim2.new(0.25,-8,0,56)
-    button.Position = UDim2.new((i-1)/4,4,0,84)
+    buttons[i]=button
     button.Text = ""
     button.ZIndex = 11
     button.Parent = place
@@ -304,6 +277,21 @@ for i,action in ipairs({"Rejoin","Hop","Lowest","Job ID"}) do
         if action == "Job ID" then showId() else travel(action) end
     end)
 end
+local function arrangeServer()
+    local area=place.Parent.AbsoluteWindowSize
+    local wide=area.X>=642 and area.Y<480 and not idBox.Visible
+    if wide then resizePlace(84) elseif idBox.Visible then resizePlace(190) else resizePlace(148,138) end
+    placeName.Size=UDim2.new(wide and 0.5 or 1,-90,0,32)
+    placeId.Size=UDim2.new(wide and 0.5 or 1,-90,0,24)
+    for i,button in ipairs(buttons) do
+        button.Size=UDim2.new(wide and 0.125 or 0.25,-8,0,56)
+        button.Position=wide and UDim2.new(0.5+(i-1)/8,0,0,14)
+            or UDim2.new((i-1)/4,4,1,idBox.Visible and -106 or -64)
+    end
+end
+place.Parent:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(arrangeServer)
+idBox:GetPropertyChangedSignal("Visible"):Connect(arrangeServer)
+arrangeServer()
 local frames, elapsed, started = 0,0,os.clock()
 local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(dt)
     frames,elapsed = frames+1,elapsed+dt

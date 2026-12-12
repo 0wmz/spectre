@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Suture"
-Lib.Version = "1.22.3"
+Lib.Version = "1.22.4"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -487,6 +487,7 @@ function Lib:StyleScroll(frame)
         Visible=false, Active=false, ZIndex=frame.ZIndex+3,
     })
     corner(thumb, 8)
+    local screen = frame:FindFirstAncestorOfClass("ScreenGui")
     local hovered = false
     local pending
     local function layout()
@@ -495,13 +496,13 @@ function Lib:StyleScroll(frame)
         local usable = view-12
         thumb.Visible = frame.Visible and usable>12 and total>view+1 and frame.ScrollingDirection~=Enum.ScrollingDirection.X
         if not thumb.Visible then return end
-        local upper = math.min(usable,120,usable*0.32+12)
+        local upper = usable
         local length = math.clamp(usable*view/total,math.min(26,upper),upper)
         local progress = math.clamp(frame.CanvasPosition.Y/(total-view),0,1)
         local position = frame.Position
-        thumb.Position = UDim2.new(position.X.Scale+frame.Size.X.Scale,position.X.Offset+frame.Size.X.Offset-5,
+        thumb.Position = UDim2.new(position.X.Scale+frame.Size.X.Scale,position.X.Offset+frame.Size.X.Offset-6,
             position.Y.Scale,position.Y.Offset+6+progress*(usable-length))
-        thumb.Size = UDim2.fromOffset(3,length)
+        thumb.Size = UDim2.fromOffset(4,length)
     end
     local function reveal()
         layout()
@@ -534,6 +535,7 @@ function Lib:StyleScroll(frame)
                 end
                 return
             end
+            if screen and screen:GetAttribute("ConfirmingClose") then return end
             if input.UserInputType~=Enum.UserInputType.MouseWheel or frame.ScrollingEnabled or not thumb.Visible then return end
             local pos = Vector2.new(input.Position.X, input.Position.Y)
             local node = frame
@@ -1045,8 +1047,8 @@ local function makeWindow(props)
 		win._width = math.clamp(preferredWidth, 1, math.max(1, view.X - 16))
 		win._height = math.clamp(preferredHeight, 1, math.max(1, view.Y - 16))
 	end
-	fitDimensions()
 	win.Gui = newScreenGui(props.GuiName or "Suture")
+	fitDimensions()
 
 	local root = make("Frame", {
 		Parent = win.Gui,
@@ -1247,7 +1249,7 @@ local function makeWindow(props)
 	end
 
 	local closeBtn = iconButton("Close", "x", -10, function()
-		win:Close()
+		win:ConfirmClose()
 	end)
 	local minBtn = iconButton("Minimize", "minus", TOUCH and -46 or -38, function()
 		if win.Collapsed then win:Collapse(false) else win:Hide() end
@@ -2028,14 +2030,14 @@ local function makeWindow(props)
 	end
 
 	function win:Show()
-		if self.Open or self._destroyed then
+		if self.Open or self._destroyed or self._closing then
 			return
 		end
 		self:_animateOpen()
 	end
 
 	function win:Hide()
-		if not self.Open or self._destroyed then
+		if not self.Open or self._destroyed or self._confirming then
 			return
 		end
 		self:_animateClose()
@@ -2398,13 +2400,85 @@ local function makeWindow(props)
 		self.ActiveTab = tab
 	end
 
+    function win:ConfirmClose()
+        if self._confirming or self._destroyed or self._closing or not self.Open then return end
+        self._confirming = true
+        self.Gui:SetAttribute("ConfirmingClose", true)
+        body.Interactable = false
+        local folded = self.Collapsed
+        if folded then self:Collapse(false) end
+        dismissSearch()
+        local focused = UserInputService:GetFocusedTextBox()
+        if focused and focused:IsDescendantOf(body) then focused:ReleaseFocus() end
+        local veil = make("CanvasGroup", {
+            Parent=root, Name="ConfirmClose", Size=UDim2.fromScale(1,1), Active=true,
+            ZIndex=100, BackgroundColor3="Background", BackgroundTransparency=0.42,
+            GroupTransparency=1, BorderSizePixel=0,
+        })
+        corner(veil,10)
+        local dialog = make("Frame", {
+            Parent=veil, Name="Dialog", AnchorPoint=Vector2.new(0.5,0.5),
+            Position=UDim2.new(0.5,0,0.5,12), Size=UDim2.new(1,-24,1,-16),
+            BackgroundColor3="Surface2", BackgroundTransparency=0.13, BorderSizePixel=0, ZIndex=101,
+        })
+        make("UISizeConstraint",{Parent=dialog,MaxSize=Vector2.new(356,174)})
+        corner(dialog,16)
+        local accent=Lib.Theme.Accent
+        local light=accent.R*0.299+accent.G*0.587+accent.B*0.114>0.55
+        stroke(dialog,Lib.Theme.Stroke:Lerp(accent,0.15),1,0.36)
+        iconImage(dialog,"log-out",20,accent,{Position=UDim2.fromOffset(20,21),ZIndex=102})
+        local zoom=make("UIScale",{Parent=dialog,Scale=0.94})
+        textLabel(dialog,{Text="Close window?",Font=Enum.Font.GothamBold,TextSize=20,
+            Position=UDim2.fromOffset(50,17),Size=UDim2.new(1,-68,0,28),ZIndex=102})
+        textLabel(dialog,{Text="You will need to run the script again to reopen it.",
+            TextSize=14,TextWrapped=true,TextColor3=Lib.Theme.SubText,
+            Position=UDim2.fromOffset(20,46),Size=UDim2.new(1,-40,0,42),ZIndex=102})
+        local leaving=false
+        local function finish(confirmed)
+            if leaving or win._destroyed then return end
+            leaving=true
+            if not confirmed then tween(body,{GroupTransparency=0},0.23) end
+            tween(veil,{GroupTransparency=1},0.2)
+            tween(zoom,{Scale=0.96},0.21)
+            tween(dialog,{Position=UDim2.new(0.5,0,0.5,9)},0.21)
+            task.delay(0.21,function()
+                if win._destroyed then return end
+                veil:Destroy()
+                body.Interactable = true
+                win._confirming=false
+                win.Gui:SetAttribute("ConfirmingClose",nil)
+                if confirmed then win:Close() elseif folded then win:Collapse(true) end
+            end)
+        end
+        local function choice(name,confirm)
+            local b=textButton(dialog,{Name=name,Text=name,Font=Enum.Font.GothamMedium,
+                Size=UDim2.new(0.5,-23,0,44),Position=UDim2.new(confirm and 0.5 or 0,confirm and 5 or 18,1,-62),
+                BackgroundColor3=confirm and accent or Lib.Theme.Surface3,
+                TextColor3=confirm and light and Color3.fromRGB(14,14,16) or Lib.Theme.Text,
+                BackgroundTransparency=0.12,ZIndex=103})
+            corner(b,10)
+            if not confirm or not light then stroke(b,Lib.Theme.Stroke,1,0.28) end
+            hoverMotion(b,b,{BackgroundTransparency=0},{BackgroundTransparency=0.12})
+            b.Activated:Connect(function() finish(confirm) end)
+        end
+        choice("Cancel",false)
+        choice("Close",true)
+        connectUntilDestroyed(veil,UserInputService.InputBegan,function(input)
+            if input.KeyCode==Enum.KeyCode.Escape or input.KeyCode==Enum.KeyCode.ButtonB then finish(false) end
+        end)
+        tween(body,{GroupTransparency=0.65},0.28)
+        tween(veil,{GroupTransparency=0},0.26)
+        tween(zoom,{Scale=1},0.32,Enum.EasingStyle.Quint)
+        tween(dialog,{Position=UDim2.fromScale(0.5,0.5)},0.32,Enum.EasingStyle.Quint)
+    end
+
 	function win:Close()
-		if self._destroyed then
+		if self._destroyed or self._closing then
 			return
 		end
 		self._closing = true
 		self:_animateClose()
-		task.delay(0.24, function()
+		task.delay(0.27, function()
 			if not self._destroyed then
 				self:Destroy()
 			end
@@ -2593,7 +2667,7 @@ local function makeWindow(props)
 	win.Keybind = props.Keybind or Enum.KeyCode.RightShift
 
 	table.insert(win._connections, UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not win.Keybind or win._destroyed then
+		if processed or not win.Keybind or win._destroyed or win._confirming or win._closing then
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == win.Keybind then
@@ -2784,6 +2858,59 @@ local function fireCallback(fn, ...)
 			warn("[Suture] callback error: " .. tostring(err))
 		end
 	end)
+end
+
+-- Cards share spare height. Below their minimums the dashboard scrolls.
+function TabProto:Dashboard()
+    if self._card then return self._card end
+    local feed=make("ScrollingFrame",{
+        Parent=self.Page,Name="Dashboard",Size=UDim2.fromScale(1,1),
+        ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=UDim2.new(),
+        BackgroundTransparency=1,BorderSizePixel=0,ZIndex=8,
+    })
+    Lib:StyleScroll(feed)
+    local cards={}
+    local function layout()
+        local count=#cards
+        local available=math.floor(feed.AbsoluteWindowSize.Y)
+        local minimum,extra=4+math.max(0,count-1)*8,math.max(0,count-1)*4
+        for _,c in ipairs(cards) do
+            minimum=minimum+c.min
+            extra=extra+c.height-c.min
+        end
+        local fraction=math.clamp((available-minimum)/math.max(1,extra),0,1)
+        local gap=8+math.floor(4*fraction)
+        local y=2
+        for _,c in ipairs(cards) do
+            local height=c.min+math.floor((c.height-c.min)*fraction)
+            c.panel.Position=UDim2.fromOffset(2,y)
+            c.panel.Size=UDim2.new(1,-12,0,height)
+            y=y+height+gap
+        end
+        local full=math.max(0,y-gap+2)
+        feed.CanvasSize=UDim2.fromOffset(0,full)
+        if full<=available and feed.CanvasPosition.Y~=0 then feed.CanvasPosition=Vector2.new() end
+    end
+    feed:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(layout)
+    self._card=function(name,height,minimum)
+        local panel=make("Frame",{Parent=feed,Name=name,BackgroundColor3=Lib.Theme.Surface,
+            BackgroundTransparency=0.35,BorderSizePixel=0,ZIndex=9})
+        corner(panel,14)
+        local c={panel=panel,height=height,min=math.min(minimum or height,height)}
+        table.insert(cards,c)
+        layout()
+        panel.Destroying:Connect(function()
+            local index=table.find(cards,c)
+            if index then table.remove(cards,index) end
+            if feed.Parent then layout() end
+        end)
+        return panel,function(newHeight,newMin)
+            c.height=newHeight
+            c.min=math.min(newMin or newHeight,newHeight)
+            layout()
+        end
+    end
+    return self._card
 end
 
 function TabProto:Section(name, side, icon)

@@ -40,6 +40,20 @@ sec:Toggle({ Name = "Aimbot", Flag = "aimbot", Default = false, Callback = funct
 La ventana se arrastra desde la barra superior. `RightShift` la oculta/muestra.
 Al ocultarla aparece el botón flotante, que se puede arrastrar y reabre la UI.
 
+## Responsive dashboard
+
+Use a dedicated tab for cards. The second argument sets the preferred height in pixels and the third sets the minimum. The dashboard scrolls when the cards cannot fit.
+
+```lua
+local home = win:Tab("Home", "house")
+local card = home:Dashboard()
+local profile = card("Profile", 142, 122)
+local stats = card("Stats", 234, 200)
+-- Parent your labels and images to profile or stats.
+```
+
+The X button asks for confirmation automatically. Use `win:ConfirmClose()` to show the same dialog from another button. Use `win:Hide()` to minimize or `win:Close()` to close directly.
+
 ## Probar
 
 En el executor, una línea:

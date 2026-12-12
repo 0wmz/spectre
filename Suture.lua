@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Suture"
-Lib.Version = "1.22.0"
+Lib.Version = "1.22.2"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -477,6 +477,135 @@ local function tween(inst, props, time, style, direction)
 	return anim
 end
 
+function Lib:StyleScroll(frame)
+    if not RunService.BindToRenderStep then return end
+    frame.ScrollBarImageTransparency = 1
+    frame.ScrollBarThickness = 5
+    local thumb = make("Frame", {
+        Parent=frame.Parent, Name="ScrollIndicator", BorderSizePixel=0,
+        BackgroundColor3=Lib.Theme.SubText, BackgroundTransparency=1,
+        Visible=false, Active=false, ZIndex=frame.ZIndex+3,
+    })
+    corner(thumb, 8)
+    local hovered = false
+    local pending
+    local function layout()
+        local view = frame.AbsoluteWindowSize.Y
+        local total = frame.AbsoluteCanvasSize.Y
+        local usable = view-12
+        thumb.Visible = frame.Visible and usable>12 and total>view+1 and frame.ScrollingDirection~=Enum.ScrollingDirection.X
+        if not thumb.Visible then return end
+        local upper = math.min(usable,120,usable*0.32+12)
+        local length = math.clamp(usable*view/total,math.min(26,upper),upper)
+        local progress = math.clamp(frame.CanvasPosition.Y/(total-view),0,1)
+        local position = frame.Position
+        thumb.Position = UDim2.new(position.X.Scale+frame.Size.X.Scale,position.X.Offset+frame.Size.X.Offset-5,
+            position.Y.Scale,position.Y.Offset+6+progress*(usable-length))
+        thumb.Size = UDim2.fromOffset(3,length)
+    end
+    local function reveal()
+        layout()
+        if not thumb.Visible then return end
+        if pending then task.cancel(pending) end
+        if not pending or thumb.BackgroundTransparency>0.75 then tween(thumb,{BackgroundTransparency=0.43},0.2) end
+        pending = task.delay(0.65,function()
+            pending=nil
+            if thumb.Parent then tween(thumb,{BackgroundTransparency=hovered and 0.82 or 1},0.36) end
+        end)
+    end
+    if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
+        local function setMode()
+            frame.ScrollingEnabled = frame.ScrollingDirection == Enum.ScrollingDirection.X
+        end
+        setMode()
+        frame:GetPropertyChangedSignal("ScrollingDirection"):Connect(setMode)
+        local target, motion, dragging
+        local function cancel()
+            if motion then motion:Cancel() motion=nil end
+            target=nil
+        end
+        local function scroll(input)
+            if input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
+                local distance = frame.AbsoluteWindowSize.Y-12-thumb.AbsoluteSize.Y
+                if distance>0 then
+                    local limit = math.max(0,frame.AbsoluteCanvasSize.Y-frame.AbsoluteWindowSize.Y)
+                    local y = dragging.start+(input.Position.Y-dragging.mouse)*limit/distance
+                    frame.CanvasPosition=Vector2.new(0,math.clamp(y,0,limit))
+                end
+                return
+            end
+            if input.UserInputType~=Enum.UserInputType.MouseWheel or frame.ScrollingEnabled or not thumb.Visible then return end
+            local pos = UserInputService:GetMouseLocation()-GuiService:GetGuiInset()
+            local node = frame
+            while node and node:IsA("GuiObject") do
+                if not node.Visible then return end
+                if node==frame or node.ClipsDescendants then
+                    local d = pos-node.AbsolutePosition
+                    if d.X<0 or d.Y<0 or d.X>node.AbsoluteSize.X or d.Y>node.AbsoluteSize.Y then return end
+                end
+                node=node.Parent
+            end
+            if not node or not node.Enabled then return end
+            if frame.Name~="Options" then
+                for _,inner in ipairs(frame:GetDescendants()) do
+                    if inner:IsA("ScrollingFrame") and inner.Name=="Options" and inner.AbsoluteSize.Y>10 and inner.AbsoluteCanvasSize.Y>inner.AbsoluteWindowSize.Y then
+                        local d=pos-inner.AbsolutePosition
+                        if d.X>=0 and d.Y>=0 and d.X<inner.AbsoluteSize.X and d.Y<inner.AbsoluteSize.Y then return end
+                    end
+                end
+            end
+            local limit = math.max(0,frame.AbsoluteCanvasSize.Y-frame.AbsoluteWindowSize.Y)
+            local step = math.clamp(frame.AbsoluteWindowSize.Y*0.09,18,38)
+            local y = math.clamp((target or frame.CanvasPosition.Y)-input.Position.Z*step,0,limit)
+            cancel()
+            target=y
+            local animation=tween(frame,{CanvasPosition=Vector2.new(0,y)},0.32,Enum.EasingStyle.Cubic)
+            motion=animation
+            animation.Completed:Once(function()
+                if motion==animation then motion=nil target=nil end
+            end)
+        end
+        thumb.Active=true
+        thumb.InputBegan:Connect(function(input)
+            if input.UserInputType==Enum.UserInputType.MouseButton1 then
+                cancel()
+                dragging={start=frame.CanvasPosition.Y,mouse=input.Position.Y}
+            end
+        end)
+        local move=UserInputService.InputChanged:Connect(scroll)
+        local release=UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=nil end
+        end)
+        frame.Destroying:Connect(function()
+            move:Disconnect()
+            release:Disconnect()
+            cancel()
+        end)
+    end
+    frame.MouseEnter:Connect(function() hovered=true reveal() end)
+    frame.MouseLeave:Connect(function()
+        hovered=false
+        if not pending then tween(thumb,{BackgroundTransparency=1},0.32) end
+    end)
+    frame:GetPropertyChangedSignal("CanvasPosition"):Connect(reveal)
+    for _,property in ipairs({"AbsoluteWindowSize","AbsoluteCanvasSize","Position","Visible","ScrollingDirection"}) do
+        frame:GetPropertyChangedSignal(property):Connect(layout)
+    end
+    frame.Destroying:Connect(function()
+        if pending then task.cancel(pending) end
+        thumb:Destroy()
+    end)
+    layout()
+end
+
+local function fieldMotion(field)
+    field:GetPropertyChangedSignal("Text"):Connect(function()
+        if not RunService.BindToRenderStep or not field:IsFocused() then return end
+        field.TextTransparency = 0.12
+        tween(field,{TextTransparency=0},0.17,Enum.EasingStyle.Quad)
+    end)
+end
+
 local function fmtNumber(value, decimals)
 	decimals = decimals or 0
 	if decimals <= 0 then
@@ -683,7 +812,7 @@ local function createNotice()
 		Size = UDim2.new(1, -72, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
 	local detail = textLabel(card, { TextSize = 16, TextColor3 = Lib.Theme.SubText,
 		Position = UDim2.fromOffset(30, 28), Size = UDim2.new(1, -44, 0, 19), TextTruncate = Enum.TextTruncate.AtEnd })
-	local close = textButton(card, { Text = "×", TextSize = 18, TextColor3 = Lib.Theme.SubText,
+	local close = textButton(card, { Text = "×", TextSize = 16, TextColor3 = Lib.Theme.SubText,
 		Position = UDim2.new(1, -38, 0, 0), Size = UDim2.fromOffset(38, 34) })
 	local timer = make("Frame", { Parent = card, Name = "Lifetime", BorderSizePixel = 0,
 		Position = UDim2.new(0, 12, 1, -3), Size = UDim2.new(1,-24,0,2), BackgroundTransparency = 0.3 })
@@ -800,49 +929,68 @@ local function detectGameName()
 	return RunService:IsStudio() and "Local place" or "Roblox"
 end
 
-local TWO_COLUMN_WIDTH = 744
+local TWO_COLUMN_WIDTH = 858
 
 -- Project a camera-local glass pane onto the window. No game parts are modified.
 local function windowBlur(body)
-    local pane = Instance.new("Part")
-    pane.Name = "SutureWindowGlass"
-    pane.Anchored = true
-    pane.CanCollide = false
-    pane.CanTouch = false
-    pane.CanQuery = false
-    pane.CastShadow = false
-    pane.Material = Enum.Material.Glass
-    pane.Transparency = 0.999
-    local focus = Instance.new("DepthOfFieldEffect")
-    focus.Name = "SutureWindowFocus"
-    focus.FocusDistance = 1.5
-    focus.InFocusRadius = 0.3
-    focus.NearIntensity = 1
-    focus.FarIntensity = 0
-    local function align()
-        local camera = workspace.CurrentCamera
-        if not camera then return end
-        local origin = body.AbsolutePosition
-        local extent = body.AbsoluteSize
-        local depth = math.max(0.45, -camera.NearPlaneZ + 0.08)
-        local function atPlane(point)
-            local ray = camera:ScreenPointToRay(point.X, point.Y)
-            local direction = camera.CFrame:VectorToObjectSpace(ray.Direction)
-            return direction * (-depth / direction.Z)
-        end
-        local tl = atPlane(origin)
-        local br = atPlane(origin + extent)
-        pane.Size = Vector3.new(math.max(0.001,br.X-tl.X),math.max(0.001,tl.Y-br.Y),0.01)
-        pane.CFrame = camera.CFrame * CFrame.new((tl+br)/2)
+    if not RunService.BindToRenderStep then return function() end end
+    local pane, focus, owner
+    local function clear()
+        if pane then pane:Destroy() end
+        if focus then focus:Destroy() end
+        pane, focus, owner = nil, nil, nil
+    end
+    local function attach(camera)
+        clear()
+        pane = Instance.new("Part")
+        pane.Name = "SutureWindowGlass"
+        pane.Anchored = true
+        pane.CanCollide = false
+        pane.CanTouch = false
+        pane.CanQuery = false
+        pane.CastShadow = false
+        pane.Material = Enum.Material.Glass
+        pane.Transparency = 0.985
+        focus = Instance.new("DepthOfFieldEffect")
+        focus.Name = "SutureWindowFocus"
+        focus.FocusDistance = 1.5
+        focus.InFocusRadius = 0.2
+        focus.NearIntensity = 1
+        focus.FarIntensity = 0
+        owner = camera
         pane.Parent = camera
         focus.Parent = camera
     end
+    local function align()
+        local camera = workspace.CurrentCamera
+        local root = body.Parent
+        if not camera or not root or not body.Visible or not root.Visible or not root.Parent
+            or not root.Parent.Enabled or body.AbsoluteSize.X < 1 or body.AbsoluteSize.Y < 1 then
+            if owner then clear() end
+            return
+        end
+        if owner ~= camera or pane.Parent ~= camera or focus.Parent ~= camera then
+            attach(camera)
+        end
+        if not focus.Enabled then focus.Enabled = true end
+        local depth = math.max(0.65,-camera.NearPlaneZ+0.08)
+        local function point(v)
+            local ray = camera:ScreenPointToRay(v.X,v.Y)
+            local direction = camera.CFrame:VectorToObjectSpace(ray.Direction)
+            return direction*(-depth/direction.Z)
+        end
+        local start = point(body.AbsolutePosition)
+        local finish = point(body.AbsolutePosition+body.AbsoluteSize)
+        local size = Vector3.new(math.max(0.001,finish.X-start.X),math.max(0.001,start.Y-finish.Y),0.001)
+        if pane.Size ~= size then pane.Size=size end
+        pane.CFrame = camera.CFrame*CFrame.new((start+finish)/2)
+    end
+    local key = "SutureGlass_"..HttpService:GenerateGUID(false)
     align()
-    local connection = RunService.RenderStepped:Connect(align)
+    RunService:BindToRenderStep(key,Enum.RenderPriority.Camera.Value+5,align)
     return function()
-        connection:Disconnect()
-        pane:Destroy()
-        focus:Destroy()
+        RunService:UnbindFromRenderStep(key)
+        clear()
     end
 end
 
@@ -934,33 +1082,45 @@ local function makeWindow(props)
 		GroupTransparency = 0,
 		ZIndex = 1,
 	})
-	body.BackgroundTransparency = 0.36
-	local blur = make("BlurEffect", { Name = "SutureBlur", Size = 0, Parent = game:GetService("Lighting") })
-	local blurEnabled = props.Blur ~= false
-	local scope = props.BlurScope == "Window only" and "Window only" or "Full screen"
-	local stopWindowBlur
-	local function updateBlur()
-		local active = blurEnabled and win.Open and not win.Collapsed
-		tween(blur, {Size = active and scope == "Full screen" and 16 or 0}, 0.22)
-		if active and scope == "Window only" then
-			if not stopWindowBlur then stopWindowBlur = windowBlur(body) end
-		elseif stopWindowBlur then
-			stopWindowBlur()
-			stopWindowBlur = nil
-		end
-	end
-	function win:SetBlurScope(value)
-		if value ~= "Full screen" and value ~= "Window only" then return false end
-		scope = value
-		updateBlur()
-		return true
-	end
-	function win:SetBlur(enabled)
-		blurEnabled = enabled ~= false
-		updateBlur()
-	end
-	updateBlur()
-	win.Body = body
+	body.BackgroundTransparency = 0.32
+    -- Capture wheel input over the window, even at the ends of a list.
+    body.Active = true
+    if RunService.BindToRenderStep and UserInputService.MouseEnabled then
+        local actions = game:GetService("ContextActionService")
+        local action = "SutureWheel_" .. HttpService:GenerateGUID(false)
+        actions:BindActionAtPriority(action, function()
+            if win.Open and win.Gui.Enabled and root.Visible and body.Visible then
+                local point = UserInputService:GetMouseLocation() - GuiService:GetGuiInset() - body.AbsolutePosition
+                if point.X >= 0 and point.Y >= 0 and point.X < body.AbsoluteSize.X and point.Y < body.AbsoluteSize.Y then
+                    return Enum.ContextActionResult.Sink
+                end
+            end
+            return Enum.ContextActionResult.Pass
+        end, false, Enum.ContextActionPriority.High.Value + 1, Enum.UserInputType.MouseWheel)
+        win.Gui.Destroying:Connect(function() actions:UnbindAction(action) end)
+    end
+    local blurEnabled = props.Blur ~= false
+    local stopWindowBlur
+    local function updateBlur()
+        if blurEnabled and win.Open and not win.Collapsed and not win._destroyed then
+            if not stopWindowBlur then stopWindowBlur = windowBlur(body) end
+        elseif stopWindowBlur then
+            stopWindowBlur()
+            stopWindowBlur = nil
+        end
+    end
+    win.Gui.Destroying:Connect(function()
+        if stopWindowBlur then stopWindowBlur() stopWindowBlur=nil end
+    end)
+    function win:SetBlur(enabled)
+        blurEnabled = enabled ~= false
+        updateBlur()
+    end
+    function win:SetBlurScope(scope)
+        return scope == "Window only"
+    end
+    updateBlur()
+    win.Body = body
 	corner(body, 10)
 	local bodyStroke = stroke(body, Lib.Theme.Stroke, 1, 0.1)
 	win.BodyStroke = bodyStroke
@@ -1120,11 +1280,12 @@ local function makeWindow(props)
 		ClearTextOnFocus = false,
 		ZIndex = 7,
 	})
+	fieldMotion(searchInput)
 	searchInput.Focused:Connect(function()
-		searchStroke.Color = Lib.Theme.Accent
+		tween(searchStroke,{Color=Lib.Theme.SubText, Transparency=0.48},0.24)
 	end)
 	searchInput.FocusLost:Connect(function()
-		searchStroke.Color = Lib.Theme.Stroke
+		tween(searchStroke,{Color=Lib.Theme.Stroke, Transparency=0.7},0.24)
 	end)
 	searchInput:GetPropertyChangedSignal("Text"):Connect(function()
 		win:_filter(searchInput.Text)
@@ -1156,6 +1317,7 @@ local function makeWindow(props)
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ZIndex = 5,
 	})
+	Lib:StyleScroll(sideList)
 	local tabLayout = make("UIListLayout", {
 		Parent = sideList,
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -1515,10 +1677,19 @@ local function makeWindow(props)
 			TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 53,
 		})
 	end
-	local identity = previewLabel("Player",14,UDim2.fromScale(0.49,0),UDim2.new(0.51,-16,0,40),Enum.TextXAlignment.Right)
-	local readings = previewLabel("Performance",16,UDim2.fromOffset(17,40),UDim2.new(1,-34,0,24),Enum.TextXAlignment.Left)
+    local avatar = make("ImageLabel", {
+        Parent=details, Name="Avatar", BackgroundColor3="Surface3", BackgroundTransparency=0.2,
+        Image="rbxthumb://type=AvatarHeadShot&id="..tostring(Players.LocalPlayer.UserId).."&w=150&h=150",
+        Position=UDim2.new(1,-13,0,9), AnchorPoint=Vector2.new(1,0),
+        Size=UDim2.fromOffset(30,30), BorderSizePixel=0, ZIndex=54,
+    })
+    corner(avatar,15)
+    local identity = previewLabel("Player",14,UDim2.fromScale(0.4,0),UDim2.new(0.6,-51,0,48),Enum.TextXAlignment.Right)
+    identity.TextColor3 = Lib.Theme.Text
+	local readings = previewLabel("Performance",16,UDim2.fromOffset(17,47),UDim2.new(1,-34,0,24),Enum.TextXAlignment.Left)
 	readings.Font = Enum.Font.GothamMedium
-	local context = previewLabel("Session",13,UDim2.fromOffset(17,67),UDim2.new(1,-34,0,21),Enum.TextXAlignment.Left)
+	readings.TextColor3 = Lib.Theme.Text
+	local context = previewLabel("Session",13,UDim2.fromOffset(17,74),UDim2.new(1,-34,0,21),Enum.TextXAlignment.Left)
 	local expanded, motion = false,nil
 
 	function win:SetPillPreview(name, metrics, session)
@@ -1531,8 +1702,8 @@ local function makeWindow(props)
 		local t = phase.Value
 		local area = screenSize()
 		local w0,h0 = compactSize.X.Offset,compactSize.Y.Offset
-		local w = w0+(math.min(304,area.X-8)-w0)*t
-		local h = h0+(math.min(100,area.Y-8)-h0)*t
+		local w = w0+(math.min(316,area.X-8)-w0)*t
+		local h = h0+(math.min(108,area.Y-8)-h0)*t
 		w,h = math.max(1,w),math.max(1,h)
 		local pos = openButton.Position
 		local x = pos.X.Scale*area.X+pos.X.Offset
@@ -1543,7 +1714,7 @@ local function makeWindow(props)
 		openButton.Size = UDim2.fromOffset(w,h)
 		shellCorner.CornerRadius = UDim.new(0,h0/2-4*t)
 		brandGroup.AnchorPoint = Vector2.new(0.5*(1-t),0.5)
-		brandGroup.Position = UDim2.new(0.5*(1-t),16*t,0,h0/2+(20-h0/2)*t)
+		brandGroup.Position = UDim2.new(0.5*(1-t),16*t,0,h0/2+(24-h0/2)*t)
 		details.Visible = t>0.005
 		details.GroupTransparency = 1-t*t
 		details.Position = UDim2.fromOffset(0,6*(1-t))
@@ -1553,7 +1724,7 @@ local function makeWindow(props)
 		if expanded == state then return end
 		expanded = state
 		if motion then motion:Cancel() end
-		motion = tween(phase,{Value=state and 1 or 0},state and 0.42 or 0.36,Enum.EasingStyle.Quint)
+		motion = tween(phase,{Value=state and 1 or 0},state and 0.44 or 0.38,Enum.EasingStyle.Cubic)
 	end
 	phase:GetPropertyChangedSignal("Value"):Connect(drawPill)
 	openButton:GetPropertyChangedSignal("Position"):Connect(function() if phase.Value>0 then drawPill() end end)
@@ -1802,8 +1973,7 @@ local function makeWindow(props)
 		updateBlur()
 		self.Root.Visible = true
 		setOpenButtonVisible(false)
-		self.Body.GroupTransparency = 1
-		self.Scale.Scale = self._fitScale * 0.96
+		if self.Body.GroupTransparency > 0.98 then self.Scale.Scale = self._fitScale * 0.96 end
 		tween(self.Body, { GroupTransparency = 0 }, 0.24, Enum.EasingStyle.Quad)
 		tween(self.Scale, { Scale = self._fitScale }, 0.38, Enum.EasingStyle.Quint)
 		tween(self.Shadow, { ImageTransparency = 0.76 }, 0.3)
@@ -1816,10 +1986,10 @@ local function makeWindow(props)
 		end
 		self.Open = false
 		updateBlur()
-		tween(self.Body, { GroupTransparency = 1 }, 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		tween(self.Scale, { Scale = self._fitScale * 0.94 }, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tween(self.Body, { GroupTransparency = 1 }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tween(self.Scale, { Scale = self._fitScale * 0.96 }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tween(self.Shadow, { ImageTransparency = 1 }, 0.18)
-		task.delay(0.2, function()
+		task.delay(0.26, function()
 			if self._destroyed or self.Open then
 				return
 			end
@@ -2064,6 +2234,7 @@ local function makeWindow(props)
 				PaddingRight = UDim.new(0, 4),
 				PaddingBottom = UDim.new(0, 16),
 			})
+			Lib:StyleScroll(frame)
 			return frame
 		end
 
@@ -2176,9 +2347,10 @@ local function makeWindow(props)
 		if self._destroyed then
 			return
 		end
+		if self._autosave and self._dirty then self:SaveConfig("Autosave") end
 		self._destroyed = true
 		if stopWindowBlur then stopWindowBlur() end
-		blur:Destroy()
+
 		self.Open = false
 		for _, connection in ipairs(self._connections) do
 			pcall(function()
@@ -2199,7 +2371,7 @@ local function makeWindow(props)
 	end
 
 	function win:SaveConfig(name)
-		if not fsReady() and not props.ProfileStore then
+		if not props.ProfileStore and not fsReady() then
 			return false
 		end
 		name = name or self._configName
@@ -2209,7 +2381,7 @@ local function makeWindow(props)
 
 		local payload = {}
 		for flag, value in next, self.Flags do
-			if not self.ProfileFields or self.ProfileFields[flag] then
+			if (not self.ProfileFields or self.ProfileFields[flag]) and self._setters[flag] then
 			if typeof(value) == "Color3" then
 				payload[flag] = {
 					__color = {
@@ -2251,18 +2423,20 @@ local function makeWindow(props)
 		return written
 	end
 
-	function win:_saveSoon()
-		if self._saveQueued then
-			return
-		end
-		self._saveQueued = true
-		task.delay(0.6, function()
-			self._saveQueued = false
-			if self._autosave and not self._destroyed then
-				self:SaveConfig()
-			end
-		end)
-	end
+    function win:_saveSoon(flag)
+        if self.ProfileFields and not self.ProfileFields[flag] then return end
+        self._revision = (self._revision or 0) + 1
+        local revision = self._revision
+        self._dirty = true
+        task.delay(0.6,function()
+            if revision ~= self._revision or self._destroyed or not self._autosave then return end
+            if self:SaveConfig("Autosave") then
+                if revision == self._revision then self._dirty = false end
+            else
+                Lib:Notify({Title="Profiles", Text="Autosave failed", Type="error"})
+            end
+        end)
+    end
 
 	function win:LoadConfig(name)
 		if not props.ProfileStore and (not fsReady() or typeof(readfile) ~= "function") then
@@ -2311,15 +2485,11 @@ local function makeWindow(props)
 		return true
 	end
 
-	function win:SetAutosave(enabled, name)
-		self._autosave = enabled and true or false
-		if name then
-			self._configName = name
-		end
-		if self._autosave then
-			self:SaveConfig()
-		end
-	end
+    function win:SetAutosave(enabled)
+        self._revision = (self._revision or 0) + 1
+        self._dirty = false
+        self._autosave = enabled == true
+    end
 
 	function win:SetKeybind(key)
 		self.Keybind = key
@@ -2471,7 +2641,7 @@ local function makeSection(tab, name, side, icon)
 			Name = "Label",
 			Text = section.Name,
 			Font = Enum.Font.GothamBold,
-			TextSize = 18,
+			TextSize = 16,
 			TextColor3 = Lib.Theme.Text,
 			Position = UDim2.fromOffset(shift, 0),
 			Size = UDim2.new(1, -shift, 1, 0),
@@ -2622,7 +2792,7 @@ function SectionProto:Toggle(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(shift, 0),
 		Size = UDim2.new(1, -(SWITCH_W + 12 + shift), 1, 0),
@@ -2692,7 +2862,7 @@ function SectionProto:Toggle(opts)
 			fireCallback(opts.Callback, value)
 		end
 		if win._autosave and not silent then
-			win:_saveSoon()
+			win:_saveSoon(flag)
 		end
 	end
 
@@ -2743,7 +2913,7 @@ function SectionProto:Button(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Size = UDim2.fromScale(1, 1),
@@ -2811,7 +2981,7 @@ function SectionProto:Slider(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(0, 2),
 		Size = UDim2.new(1, -70, 0, 16),
@@ -2822,7 +2992,7 @@ function SectionProto:Slider(opts)
 	local valueLabel = textLabel(row, {
 		Name = "Value",
 		Text = fmtNumber(value, decimals) .. suffix,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.new(1, -70, 0, 2),
@@ -2891,7 +3061,7 @@ function SectionProto:Slider(opts)
 			fireCallback(opts.Callback, value)
 		end
 		if win._autosave and not silent then
-			win:_saveSoon()
+			win:_saveSoon(flag)
 		end
 	end
 
@@ -2950,49 +3120,35 @@ function SectionProto:Input(opts)
 	local win = self.Window
 	local value = tostring(opts.Default or "")
 
-	local row = rowFrame(self, TOUCH and 54 or 46, title, false)
+	local row = rowFrame(self, TOUCH and 80 or 72, title, false)
 
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, 0, 0, 16),
+		Size = UDim2.new(1, 0, 0, 21),
 		ZIndex = 8,
 	})
-
-	local box = make("Frame", {
-		Parent = row,
-		Name = "Box",
-		BackgroundColor3 = "Surface2",
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, TOUCH and 22 or 19),
-		Size = UDim2.new(1, 0, 0, TOUCH and 30 or 26),
-		ZIndex = 8,
-	})
-	corner(box, 6)
-	local boxStroke = stroke(box, Lib.Theme.Stroke, 1, 0.25)
 
 	local input = make("TextBox", {
-		Parent = box,
-		Name = "Field",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Font = Enum.Font.Gotham,
-		TextSize = 18,
-		TextColor3 = Lib.Theme.Text,
-		PlaceholderText = opts.Placeholder or title,
-		PlaceholderColor3 = Lib.Theme.Dim,
-		Text = value,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ClearTextOnFocus = false,
-		Position = UDim2.fromOffset(8, 0),
-		Size = UDim2.new(1, -16, 1, 0),
-		ZIndex = 9,
-	})
+        Parent = row, Name = "Field", BackgroundColor3 = "Surface3",
+        BackgroundTransparency = 0.57, BorderSizePixel = 0,
+        Font = Enum.Font.Gotham, TextSize = 16, TextColor3 = Lib.Theme.Text,
+        PlaceholderText = opts.Placeholder or "Enter a value",
+        PlaceholderColor3 = Lib.Theme.SubText, Text = value,
+        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center,
+        ClearTextOnFocus = false, MultiLine = false, RichText = false,
+        Position = UDim2.fromOffset(0,27), Size = UDim2.new(1,0,0,TOUCH and 48 or 42),
+        ZIndex = 9,
+    })
+    corner(input,11)
+    make("UIPadding",{
+        Parent=input, PaddingLeft=UDim.new(0,14), PaddingRight=UDim.new(0,14),
+    })
 
-	local function set(newValue, silent)
+    local function set(newValue, silent)
 		value = tostring(newValue or "")
 		if input.Text ~= value then
 			input.Text = value
@@ -3002,21 +3158,24 @@ function SectionProto:Input(opts)
 			fireCallback(opts.Callback, value)
 		end
 		if win._autosave and not silent then
-			win:_saveSoon()
+			win:_saveSoon(flag)
 		end
 	end
 
-	input.Focused:Connect(function()
-		tween(boxStroke, { Color = Lib.Theme.Accent }, 0.12)
-		tween(box, { BackgroundColor3 = Lib.Theme.Surface3 }, 0.12)
-	end)
-	input.FocusLost:Connect(function()
-		tween(boxStroke, { Color = Lib.Theme.Stroke }, 0.12)
-		tween(box, { BackgroundColor3 = Lib.Theme.Surface2 }, 0.12)
-		set(input.Text)
-	end)
+	fieldMotion(input)
+    input.Focused:Connect(function()
+        tween(input,{BackgroundTransparency=0.18,PlaceholderColor3=Lib.Theme.Dim},0.23)
+    end)
+    input.FocusLost:Connect(function(_,reason)
+        tween(input,{BackgroundTransparency=0.57,PlaceholderColor3=Lib.Theme.SubText},0.25)
+        if reason and reason.KeyCode==Enum.KeyCode.Escape then
+            input.Text=value
+        elseif input.Text~=value then
+            set(input.Text)
+        end
+    end)
 
-	register(self, row, title, function(v)
+    register(self, row, title, function(v)
 		set(v, true)
 	end, flag)
 	set(value, true)
@@ -3026,7 +3185,7 @@ function SectionProto:Input(opts)
 		Frame = row,
 		Set = set,
 		Get = function()
-			return value
+			return input.Text
 		end,
 		Destroy = function()
 			row:Destroy()
@@ -3096,13 +3255,13 @@ function SectionProto:Dropdown(opts)
 		LayoutOrder = 1,
 		ZIndex = 8,
 	})
-	corner(header, 6)
-	local headerStroke = stroke(header, Lib.Theme.Stroke, 1, 0.3)
+	corner(header, 10)
+	local headerStroke = stroke(header, Lib.Theme.Stroke, 1, 0.58)
 
 	textLabel(header, {
 		Name = "Label",
 		Text = title,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(8, 0),
 		Size = UDim2.new(0.52, -8, 1, 0),
@@ -3113,7 +3272,7 @@ function SectionProto:Dropdown(opts)
 	local summary = textLabel(header, {
 		Name = "Summary",
 		Text = "",
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.SubText,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Position = UDim2.new(0.52, 0, 0, 0),
@@ -3163,8 +3322,9 @@ function SectionProto:Dropdown(opts)
 		ZIndex = 8,
 	})
 
-	local panel = make("Frame", {
+	local panel = make("CanvasGroup", {
 		Parent = container,
+		GroupTransparency = 1,
 		Name = "Panel",
 		BackgroundColor3 = "Surface2",
 		BackgroundTransparency = 0.55,
@@ -3172,8 +3332,10 @@ function SectionProto:Dropdown(opts)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 8,
 	})
-	corner(panel, 6)
-	stroke(panel, Lib.Theme.Stroke, 1, 0.3)
+	corner(panel, 11)
+	panel.Position=UDim2.fromOffset(1,1)
+	panel.Size=UDim2.new(1,-2,1,-2)
+	stroke(panel, Lib.Theme.StrokeHover, 1, 0.52)
 
 	local searchBox
 	if searchEnabled then
@@ -3190,11 +3352,12 @@ function SectionProto:Dropdown(opts)
 			Text = "",
 			ClearTextOnFocus = false,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(4, 4),
-			Size = UDim2.new(1, -8, 0, 22),
+			Position = UDim2.fromOffset(7, 7),
+			Size = UDim2.new(1, -14, 0, TOUCH and 40 or 34),
 			ZIndex = 9,
 		})
-		corner(searchBox, 4)
+		corner(searchBox, 10)
+		fieldMotion(searchBox)
 		make("UIPadding", {
 			Parent = searchBox,
 			PaddingLeft = UDim.new(0, 6),
@@ -3206,8 +3369,8 @@ function SectionProto:Dropdown(opts)
 		Name = "Options",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(4, searchEnabled and 30 or 4),
-		Size = UDim2.new(1, -8, 1, searchEnabled and -34 or -8),
+		Position = UDim2.fromOffset(6, searchEnabled and (TOUCH and 53 or 47) or 6),
+		Size = UDim2.new(1, -12, 1, searchEnabled and (TOUCH and -59 or -53) or -12),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 2,
@@ -3221,6 +3384,7 @@ function SectionProto:Dropdown(opts)
 		Padding = UDim.new(0, 2),
 	})
 
+	Lib:StyleScroll(scroller)
 	local itemRows = {}
 	local order = 0
 
@@ -3264,23 +3428,20 @@ function SectionProto:Dropdown(opts)
 			end
 		end
 		visible = math.clamp(visible, 1, 5)
-		return visible * (ITEM_H + 2) + (searchEnabled and 30 or 0) + 8
+		return visible * (ITEM_H + 2) + (searchEnabled and (TOUCH and 47 or 41) or 0) + 12
 	end
 
 	local function layoutList(state)
 		local height = state and listHeight() or 0
-		tween(container, { Size = UDim2.new(1, 0, 0, height) }, 0.18)
-		tween(row, { Size = UDim2.new(1, 0, 0, headerHeight + (state and height + 4 or 0)) }, 0.18)
+		tween(container, { Size = UDim2.new(1, 0, 0, height) }, 0.3, Enum.EasingStyle.Quint)
+		tween(row, { Size = UDim2.new(1, 0, 0, headerHeight + (state and height + 4 or 0)) }, 0.3, Enum.EasingStyle.Quint)
 	end
 	layoutList(false)
 
 	local function setExpanded(state)
 		expanded = state
 		layoutList(state)
-		if state then
-			panel.Position = UDim2.fromOffset(0, -5)
-			tween(panel, { Position = UDim2.fromOffset(0, 0) }, 0.18, Enum.EasingStyle.Quint)
-		end
+		tween(panel,{GroupTransparency=state and 0 or 1},state and 0.25 or 0.18)
 		if chevronAsset then
 			tween(chevron, {
 				Rotation = state and 180 or 0,
@@ -3291,9 +3452,9 @@ function SectionProto:Dropdown(opts)
 			chevron.TextColor3 = state and Lib.Theme.Accent or Lib.Theme.Dim
 		end
 		if state then
-			header.BackgroundColor3 = Lib.Theme.Surface3
+			tween(header,{BackgroundColor3=Lib.Theme.Surface3},0.22)
 		else
-			header.BackgroundColor3 = Lib.Theme.Surface2
+			tween(header,{BackgroundColor3=Lib.Theme.Surface2},0.24)
 		end
 	end
 
@@ -3303,11 +3464,13 @@ function SectionProto:Dropdown(opts)
 			local on = selectedMulti[option] == true
 			tween(item.Check, { BackgroundColor3 = on and Lib.Theme.Accent or Lib.Theme.Surface3 }, 0.12)
 			item.Check.BackgroundTransparency = on and 0.84 or 0.6
-			item.Tick.Visible = on
+			item.Tick.Visible = true
+			tween(item.Tick,{ImageTransparency=on and 0 or 1},0.19)
 			tween(item.Label, { TextColor3 = on and Lib.Theme.Text or Lib.Theme.SubText }, 0.12)
 		else
 			local on = selectedSingle == option
-			item.Tick.Visible = on
+			item.Tick.Visible = true
+			tween(item.Tick,{ImageTransparency=on and 0 or 1},0.19)
 			tween(item.Label, { TextColor3 = on and Lib.Theme.Text or Lib.Theme.SubText }, 0.12)
 		end
 	end
@@ -3326,7 +3489,7 @@ function SectionProto:Dropdown(opts)
 			fireCallback(opts.Callback, currentValue())
 		end
 		if win._autosave and not silent then
-			win:_saveSoon()
+			win:_saveSoon(flag)
 		end
 	end
 
@@ -3341,6 +3504,7 @@ function SectionProto:Dropdown(opts)
 			ZIndex = 10,
 		})
 
+		corner(item, 8)
 		local check = make("Frame", {
 			Parent = item,
 			Name = "Check",
@@ -3357,7 +3521,7 @@ function SectionProto:Dropdown(opts)
 		end
 
 		local tick = make("ImageLabel", {
-			Parent = item, Name = "Tick", Image = Lib:GetIcon("check"),
+			Parent = item, Name = "Tick", ImageTransparency=1, Image = Lib:GetIcon("check"),
 			BackgroundTransparency = 1,
 			Position = UDim2.new(0, 4, 0.5, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -3379,11 +3543,11 @@ function SectionProto:Dropdown(opts)
 
 
 		item.MouseEnter:Connect(function()
-			item.BackgroundTransparency = 0.85
+			tween(item,{BackgroundTransparency=0.42},0.2)
 			item.BackgroundColor3 = Lib.Theme.Surface3
 		end)
 		item.MouseLeave:Connect(function()
-			item.BackgroundTransparency = 1
+			tween(item,{BackgroundTransparency=1},0.25)
 		end)
 		item.Activated:Connect(function()
 			if multi then
@@ -3417,12 +3581,12 @@ function SectionProto:Dropdown(opts)
 	end)
 	header.MouseEnter:Connect(function()
 		if not expanded then
-			header.BackgroundColor3 = Lib.Theme.Surface3
+			tween(header,{BackgroundColor3=Lib.Theme.Surface3},0.22)
 		end
 	end)
 	header.MouseLeave:Connect(function()
 		if not expanded then
-			header.BackgroundColor3 = Lib.Theme.Surface2
+			tween(header,{BackgroundColor3=Lib.Theme.Surface2},0.24)
 		end
 	end)
 	connectUntilDestroyed(row, UserInputService.InputBegan, function(input)
@@ -3491,7 +3655,7 @@ function SectionProto:Keybind(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = Lib.Theme.Text,
 		Position = UDim2.fromOffset(keyShift, 0),
 		Size = UDim2.new(1, -(84 + keyShift), 1, 0),
@@ -3554,7 +3718,7 @@ function SectionProto:Keybind(opts)
 			fireCallback(opts.Callback, value)
 		end
 		if win._autosave and not silent then
-			win:_saveSoon()
+			win:_saveSoon(flag)
 		end
 	end
 
@@ -3615,7 +3779,7 @@ function SectionProto:Label(opts)
 	textLabel(row, {
 		Name = "Label",
 		Text = title,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = opts.Color or Lib.Theme.Text,
 		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.new(0.6, 0, 1, 0),
@@ -3664,7 +3828,7 @@ function SectionProto:Paragraph(opts)
 		textLabel(row, {
 			Name = "Title",
 			Text = title,
-			TextSize = 18,
+			TextSize = 16,
 			TextColor3 = Lib.Theme.Text,
 			Position = UDim2.fromOffset(0, 0),
 			Size = UDim2.new(1, 0, 0, 16),
@@ -3675,7 +3839,7 @@ function SectionProto:Paragraph(opts)
 	local body = textLabel(row, {
 		Name = "Body",
 		Text = content,
-		TextSize = 18,
+		TextSize = 16,
 		TextColor3 = opts.Color or Lib.Theme.SubText,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -3988,7 +4152,7 @@ function SectionProto:Colorpicker(opts)
 		local r, g, b = channelValues()
 		local values = { R = r, G = g, B = b }
 		for channel, field in next, boxes do
-			if not field:IsFocused() then
+			if not RunService.BindToRenderStep or not field:IsFocused() then
 				field.Text = tostring(values[channel])
 			end
 		end
@@ -4002,7 +4166,7 @@ function SectionProto:Colorpicker(opts)
 			fireCallback(opts.Callback, color)
 		end
 		if win._autosave and not silent then
-			win:_saveSoon()
+			win:_saveSoon(flag)
 		end
 	end
 
@@ -4018,7 +4182,7 @@ function SectionProto:Colorpicker(opts)
 			fireCallback(opts.Callback, color)
 		end
 		if win._autosave and not silent then
-			win:_saveSoon()
+			win:_saveSoon(flag)
 		end
 	end
 

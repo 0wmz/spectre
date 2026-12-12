@@ -3,9 +3,8 @@ local player = game:GetService("Players").LocalPlayer
 local backend = game:GetService("ReplicatedStorage"):FindFirstChild("SutureProfiles")
 local profiles = {}
 local function names()
-	local list = {}
-	for name in pairs(profiles) do table.insert(list,name) end
-	if #list == 0 then list[1] = "Default" end
+	local list = {"Autosave"}
+	for name in pairs(profiles) do if name ~= "Autosave" then table.insert(list,name) end end
 	table.sort(list)
 	return list
 end
@@ -63,6 +62,7 @@ feed.CanvasSize = UDim2.new()
 feed.AutomaticCanvasSize = Enum.AutomaticSize.Y
 feed.ZIndex = 8
 feed.Parent = home.Page
+Suture:StyleScroll(feed)
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0,12)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -79,9 +79,6 @@ local function card(name,height,order)
     panel.ZIndex = 9
     panel.Parent = feed
     Instance.new("UICorner",panel).CornerRadius = UDim.new(0,14)
-    local border = Instance.new("UIStroke",panel)
-    border.Color = Color3.fromRGB(112,174,140)
-    border.Transparency = 0.77
     return panel
 end
 local function caption(parent,value,size,x,y,width,height,strong)
@@ -351,8 +348,6 @@ choices:Dropdown({
 })
 local appearance = controls:Section("Appearance", "Right", "palette")
 appearance:Toggle({ Name = "Player card", Default = true, Callback = function(on) win:SetPlayerCard(on) end })
-appearance:Toggle({ Name = "Background blur", Default = true, Callback = function(on) win:SetBlur(on) end })
-appearance:Dropdown({ Name = "Blur scope", Options = {"Full screen", "Window only"}, Default = "Full screen", Callback = function(scope) win:SetBlurScope(scope) end })
 appearance:Dropdown({ Name = "Theme", Options = { "Black", "Graphite", "Plum", "Tide", "Pine", "Ember" }, Default = "Black", Callback = function(name) Suture:SetTheme(name) end })
 appearance:Colorpicker({ Name = "Accent color", Default = Suture.Theme.Accent, Callback = function(c) win:SetAccent(c) end })
 appearance:Input({ Name = "Game name", Default = win.GameName, Callback = function(name) win:SetGameName(name) end })
@@ -385,14 +380,14 @@ nav:Button({Name="Center window", Callback=function() win:Center() end})
 nav:Divider()
 nav:Paragraph({ Title = "Window controls", Text = "Drag the title bar to move. Drag the lower corner to resize. Search by control name." })
 local config = window:Section("Settings", "Right")
-local fields = {"Theme","Accent color","Background blur","Blur scope","Player card","Game name","Layers","Window shortcut","Duration","Type"}
+local fields = {"Theme","Accent color","Player card","Game name","Layers","Window shortcut","Duration","Type"}
 local function selectFields(list)
 	win.ProfileFields = {}
 	for _,name in ipairs(list) do win.ProfileFields[name] = true end
 end
 selectFields(fields)
 local profileName = "Default"
-local selected = "Default"
+local selected = profiles.Autosave and "Autosave" or names()[1]
 config:Toggle({ Name = "Autosave", Default = true, Callback = function(on) win:SetAutosave(on) end })
 config:Input({Name="Profile name", Default="Default", Callback=function(v) profileName=v end})
 config:Dropdown({Name="Include settings", Options=fields, Default=fields, Multi=true, Callback=selectFields})
@@ -403,6 +398,7 @@ local function updatePicker()
 end
 local function message(detail) Suture:Notify({Title="Profiles",Text=detail}) end
 config:Button({Name="Save profile",Callback=function()
+	if profileName:lower():match("^%s*autosave%s*$") then message("Autosave is reserved. Choose another name.") return end
 	if win:SaveConfig(profileName) then selected=profileName updatePicker() message("Saved " .. selected)
 	else message("Save failed. Use 1–40 letters, numbers, spaces or dashes.") end
 end})
@@ -411,8 +407,6 @@ local function loadProfile(name)
 	local saved=game:GetService("HttpService"):JSONDecode(profiles[name])
 	if saved.Theme then Suture:SetTheme(win.Flags.Theme) end
 	if saved["Accent color"] then win:SetAccent(win.Flags["Accent color"]) end
-	if saved["Blur scope"] then win:SetBlurScope(win.Flags["Blur scope"]) end
-	if saved["Background blur"]~=nil then win:SetBlur(win.Flags["Background blur"]) end
 	if saved["Player card"]~=nil then win:SetPlayerCard(win.Flags["Player card"]) end
 	if saved["Game name"] then win:SetGameName(win.Flags["Game name"]) end
 	if saved["Window shortcut"] then win:SetToggleKey(Enum.KeyCode[win.Flags["Window shortcut"]]) end
@@ -422,6 +416,6 @@ local function loadProfile(name)
 end
 config:Button({Name="Load profile",Callback=function() message(loadProfile(selected) and "Loaded " .. selected or "Profile not found") end})
 updatePicker()
-if profiles.Default then loadProfile("Default") end
+if profiles.Autosave then loadProfile("Autosave") elseif profiles.Default then loadProfile("Default") end
 config:Label({ Name="Storage",Value=backend and "Account" or type(writefile)=="function" and "File" or "Session" })
 win:SelectTab(home)

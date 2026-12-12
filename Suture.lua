@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Suture"
-Lib.Version = "1.22.4"
+Lib.Version = "1.23.0"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -44,9 +44,9 @@ Lib.Touch   = TOUCH
 -- pure black base, near-black surfaces
 Lib.Theme = {
 	Background  = Color3.fromRGB(0, 0, 0),
-	Surface     = Color3.fromRGB(12, 12, 14),
-	Surface2    = Color3.fromRGB(23, 23, 26),
-	Surface3    = Color3.fromRGB(39, 39, 44),
+	Surface     = Color3.fromRGB(9, 9, 11),
+	Surface2    = Color3.fromRGB(19, 19, 22),
+	Surface3    = Color3.fromRGB(34, 34, 39),
 	Stroke      = Color3.fromRGB(55, 55, 62),
 	StrokeHover = Color3.fromRGB(58, 58, 64),
 	Accent      = Color3.fromRGB(238, 238, 240),
@@ -332,6 +332,9 @@ function Lib:SetTheme(name)
 	end
 	self:SetAccent(palette[6])
 	self.ThemeName = name
+    for _,window in ipairs(self.Windows) do
+        if window.Body then window.Body.BackgroundTransparency = name == "Black" and 0.24 or 0.32 end
+    end
 	return true
 end
 Lib.ThemeName = "Black"
@@ -520,7 +523,7 @@ function Lib:StyleScroll(frame)
         end
         setMode()
         frame:GetPropertyChangedSignal("ScrollingDirection"):Connect(setMode)
-        local target, motion, dragging
+        local target, motion, dragging, lastDirection
         local function cancel()
             if motion then motion:Cancel() motion=nil end
             target=nil
@@ -557,11 +560,17 @@ function Lib:StyleScroll(frame)
                 end
             end
             local limit = math.max(0,frame.AbsoluteCanvasSize.Y-frame.AbsoluteWindowSize.Y)
-            local step = math.clamp(frame.AbsoluteWindowSize.Y*0.09,18,38)
-            local y = math.clamp((target or frame.CanvasPosition.Y)-input.Position.Z*step,0,limit)
+            local step = frame.Name=="Options" and 34 or math.clamp(frame.AbsoluteWindowSize.Y*0.15,44,72)
+            local delta = -input.Position.Z
+            if delta == 0 then return end
+            -- Follow the current position immediately on reversal, even mid-tween.
+            local direction = math.sign(delta)
+            local start = lastDirection==direction and target or frame.CanvasPosition.Y
+            lastDirection=direction
+            local y = math.clamp(start+delta*step,0,limit)
             cancel()
             target=y
-            local animation=tween(frame,{CanvasPosition=Vector2.new(0,y)},0.32,Enum.EasingStyle.Cubic)
+            local animation=tween(frame,{CanvasPosition=Vector2.new(0,y)},0.22,Enum.EasingStyle.Quad)
             motion=animation
             animation.Completed:Once(function()
                 if motion==animation then motion=nil target=nil end
@@ -1089,7 +1098,7 @@ local function makeWindow(props)
 		GroupTransparency = 0,
 		ZIndex = 1,
 	})
-	body.BackgroundTransparency = 0.32
+	body.BackgroundTransparency = Lib.ThemeName == "Black" and 0.24 or 0.32
     -- Capture wheel input over the window, even at the ends of a list.
     body.Active = true
     if RunService.BindToRenderStep and UserInputService.MouseEnabled then
@@ -1187,7 +1196,7 @@ local function makeWindow(props)
 		ZIndex = 6,
 	})
 
-	textLabel(topbar, {
+	local subtitleLabel = textLabel(topbar, {
 		Name = "Subtitle",
 		Text = win.Subtitle,
 		TextSize = 15,
@@ -1269,6 +1278,7 @@ local function makeWindow(props)
 		ZIndex = 6,
 	})
 	corner(searchBox, 10)
+    searchBox.ClipsDescendants = true
     searchBox.BackgroundTransparency = 0.38
     hoverMotion(searchBox, searchBox, {BackgroundTransparency=0.12}, {BackgroundTransparency=0.38})
 	local searchStroke = stroke(searchBox, Lib.Theme.Stroke, 1, 0.4)
@@ -1353,30 +1363,76 @@ local function makeWindow(props)
 	local nextTabs = textButton(sidebar, { Name="NextTabs", Size=UDim2.fromOffset(45,24), BackgroundTransparency=0.10, BackgroundColor3="Surface2", ZIndex=15 })
 	corner(prevTabs,10)
 	corner(nextTabs,10)
-	local function updateOverflow()
-		local horizontal = win._width < TWO_COLUMN_WIDTH
-		local before, after = 0,0
-		local origin = sideList.AbsolutePosition
-		local width = horizontal and sideList.AbsoluteSize.X or sideList.AbsoluteSize.Y
-		for _, tab in ipairs(win.Tabs) do
-			local pos = tab.Button.AbsolutePosition - origin
-			local start = horizontal and pos.X or pos.Y
-			local length = horizontal and tab.Button.AbsoluteSize.X or tab.Button.AbsoluteSize.Y
-			if start < -1 then before = before+1 elseif start+length > width+1 then after=after+1 end
-		end
-		prevTabs.Visible, nextTabs.Visible = before>0, after>0
-		prevTabs.Position = horizontal and UDim2.fromOffset(0,5) or UDim2.new(0.5,-22,0,0)
-		nextTabs.Position = horizontal and UDim2.new(1,-45,0,5) or UDim2.new(0.5,-22,1,-24)
-		prevTabs.Text = (horizontal and "< " or "↑ ") .. before
-		nextTabs.Text = after .. (horizontal and " >" or " ↓")
-	end
-	local function pageTabs(direction)
-		local horizontal = win._width < TWO_COLUMN_WIDTH
-		local size, pos, canvas = sideList.AbsoluteSize, sideList.CanvasPosition, sideList.AbsoluteCanvasSize
-		local x = horizontal and math.clamp(pos.X+direction*size.X*0.8,0,math.max(0,canvas.X-size.X)) or 0
-		local y = horizontal and 0 or math.clamp(pos.Y+direction*size.Y*0.8,0,math.max(0,canvas.Y-size.Y))
-		tween(sideList,{CanvasPosition=Vector2.new(x,y)},0.32,Enum.EasingStyle.Quint)
-	end
+    local showPlayer = props.PlayerCard ~= false
+    local function updateOverflow()
+        local horizontal = win._width < TWO_COLUMN_WIDTH
+        local before, after = 0,0
+        local origin = horizontal and sideList.CanvasPosition.X or sideList.CanvasPosition.Y
+        local extent = horizontal and sideList.AbsoluteSize.X or sideList.AbsoluteSize.Y
+        local step = horizontal and win._tabStep or (TOUCH and 40 or 36)
+        if not step or extent<=0 then return end
+        for i=1,#win.Tabs do
+            local x=(i-1)*step-origin
+            if x < -1 then before=before+1 elseif x+step-4 > extent+1 then after=after+1 end
+        end
+        if horizontal and not win._tabStep then before,after=0,0 end
+        prevTabs.Visible, nextTabs.Visible = before>0, after>0
+        prevTabs.Position = horizontal and UDim2.fromOffset(0,1) or UDim2.new(0.5,-22,0,0)
+        nextTabs.Position = horizontal and UDim2.new(1,-45,0,1) or UDim2.new(0.5,-22,1,-24)
+        prevTabs.Text = (horizontal and "< " or "↑ ") .. before
+        nextTabs.Text = after .. (horizontal and " >" or " ↓")
+    end
+    local function moveTabs(first,animate)
+        local horizontal = win._width < TWO_COLUMN_WIDTH
+        local step = horizontal and win._tabStep or (TOUCH and 40 or 36)
+        local extent = horizontal and sideList.AbsoluteSize.X or sideList.AbsoluteSize.Y
+        local offset = math.clamp(first*step,0,math.max(0,#win.Tabs*step-4-extent))
+        local target = horizontal and Vector2.new(offset,0) or Vector2.new(0,offset)
+        if win._tabTween then win._tabTween:Cancel() win._tabTween=nil end
+        if animate then win._tabTween=tween(sideList,{CanvasPosition=target},0.32,Enum.EasingStyle.Quint)
+        else sideList.CanvasPosition=target end
+    end
+    local function pageTabs(direction)
+        local horizontal = win._width < TWO_COLUMN_WIDTH
+        local step = horizontal and win._tabStep or (TOUCH and 40 or 36)
+        local extent = horizontal and sideList.AbsoluteSize.X or sideList.AbsoluteSize.Y
+        local origin = horizontal and sideList.CanvasPosition.X or sideList.CanvasPosition.Y
+        moveTabs(math.floor(origin/step+0.5)+direction*math.max(1,math.floor((extent+4)/step)),true)
+    end
+    local function fitTabs()
+        local horizontal=win._width<TWO_COLUMN_WIDTH
+        local count=#win.Tabs
+        local width=math.floor(win._width)-20
+        local needed=-4
+        for _,t in ipairs(win.Tabs) do needed=needed+t._natural+4 end
+        local overflow=horizontal and needed>width
+        local slots=math.max(1,math.floor((width-96)/170))
+        local step=math.max(5,math.floor((width-96)/slots))
+        win._tabStep=overflow and step or nil
+        local inset=overflow and 50 or 0
+        local extra=math.floor(math.max(0,width-needed)/math.max(1,count))
+        local vertical=not horizontal and count*(TOUCH and 40 or 36)-4 > win._height-86-(showPlayer and 30 or 0)
+        local margin=vertical and 28 or 0
+        sideList.Position=UDim2.fromOffset(inset,margin)
+        sideList.Size=horizontal and overflow and UDim2.fromOffset(step*slots-4,40) or UDim2.new(1,0,1,-2*margin)
+        prevTabs.Size=UDim2.fromOffset(45,horizontal and 34 or 24)
+        nextTabs.Size=prevTabs.Size
+        for _,t in ipairs(win.Tabs) do
+            local widthPx=overflow and step-4 or t._natural+extra
+            t.Button.Size=horizontal and UDim2.fromOffset(widthPx,36) or UDim2.new(1,-6,0,TOUCH and 36 or 32)
+            local x=horizontal and math.max(7,math.floor((widthPx-t._natural)/2)+7) or 12
+            t.Glyph.Position=UDim2.new(0,x,0.5,0)
+            t.Label.Position=UDim2.fromOffset(x+22,0)
+            t.Label.Size=UDim2.new(1,-x-27,1,0)
+        end
+        if horizontal then
+            local index=(win.ActiveTab and win.ActiveTab.Order or 1)-1
+            local first=overflow and math.min(math.floor(index/slots)*slots,count-slots) or 0
+            if win._tabTween then win._tabTween:Cancel() win._tabTween=nil end
+            sideList.CanvasPosition=Vector2.new(first*step,0)
+        elseif sideList.CanvasPosition.X~=0 then sideList.CanvasPosition=Vector2.new(0,0) end
+        updateOverflow()
+    end
 	prevTabs.Activated:Connect(function() pageTabs(-1) end)
 	nextTabs.Activated:Connect(function() pageTabs(1) end)
 	prevTabs.Visible, nextTabs.Visible = false,false
@@ -1407,16 +1463,29 @@ local function makeWindow(props)
 		ZIndex = 4,
 	})
 
-	local showPlayer = props.PlayerCard ~= false
+	local function fitHeader(width)
+        local space = width - (TOUCH and 82 or 70)
+        local field = math.clamp(math.floor(width * 0.30), 96, 210)
+        local available = math.max(0,space-field-64)
+        searchInput.PlaceholderText = field < 180 and "Search" or "Search controls"
+        searchBox.Size = UDim2.fromOffset(field, TOUCH and 36 or 32)
+        subtitleLabel.Visible = available >= 150
+        subtitleLabel.Text = available < 212 and ("v"..Lib.Version) or win.Subtitle
+        subtitleLabel.Size = UDim2.fromOffset(available,17)
+        titleLabel.Size = UDim2.fromOffset(available,20)
+        titleLabel.Position = UDim2.fromOffset(52, subtitleLabel.Visible and 5 or 13)
+        if win._results and win._results.Visible then win:_filter(searchInput.Text) end
+    end
 	local function layoutNavigation()
 		local reserve = showPlayer and 30 or 0
-		searchBox.Size = UDim2.fromOffset(math.clamp(win._width * 0.30, 80, 210), TOUCH and 36 or 32)
+		fitHeader(win._width)
 		local narrow = win._width < TWO_COLUMN_WIDTH
 		sidebar.Position = UDim2.fromOffset(10, narrow and 54 or 58)
 		sidebar.Size = narrow and UDim2.new(1, -20, 0, 42) or UDim2.new(0, 170, 1, -86 - reserve)
 		tabLayout.FillDirection = narrow and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 		sideList.AutomaticCanvasSize = narrow and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
 		sideList.ScrollingDirection = narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
+        fitTabs()
 		divider.Visible = not narrow and not win.Collapsed
 		content.Position = UDim2.fromOffset(narrow and 14 or 202, narrow and 106 or 58)
 		content.Size = narrow and UDim2.new(1, -28, 1, -144 - reserve) or UDim2.new(1, -218, 1, -98 - reserve)
@@ -1822,7 +1891,8 @@ local function makeWindow(props)
 		preferredWidth, preferredHeight = width, height
 		win._width, win._height = width, height
 		root.Size = UDim2.fromOffset(width, height)
-		searchBox.Size = UDim2.fromOffset(math.clamp(width * 0.30, 80, 210), TOUCH and 36 or 32)
+		fitHeader(width)
+		fitTabs()
 		if wasCompact ~= (width < TWO_COLUMN_WIDTH) then
 			layoutNavigation()
 			for _, tab in ipairs(win.Tabs) do tab:_layout() end
@@ -2070,6 +2140,7 @@ local function makeWindow(props)
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, TOUCH and -82 or -70, 0, 42),
 	})
 	corner(results, 11)
+    win._results = results
     local revision = 0
     local function resultPosition(y)
         return UDim2.new(1, TOUCH and -82 or -70, 0, y)
@@ -2197,6 +2268,7 @@ local function makeWindow(props)
 	end)
 
 	function win:Tab(name, icon)
+        if name=="Home" and self.Home then return self.Home end
 		local tab = setmetatable({
 			Window = self,
 			Name = tostring(name or "Tab"),
@@ -2316,7 +2388,7 @@ local function makeWindow(props)
 		}
 		function tab:_layout()
 			local compact = win._width < TWO_COLUMN_WIDTH
-			button.Size = compact and UDim2.fromOffset(154, 36) or UDim2.new(1, -2, 0, TOUCH and 36 or 32)
+			-- Button sizes are shared by the entire navigation strip.
 			self.Compact = compact
 			self.Columns.Right.Visible = not compact
 			self.Columns.Left.Size = UDim2.new(compact and 1 or 0.5, compact and 0 or -6, 1, 0)
@@ -2351,8 +2423,10 @@ local function makeWindow(props)
 			self:SelectTab(tab)
 		end)
 
-		table.insert(self.Tabs, tab)
-		task.defer(function() if not self._destroyed then updateOverflow() end end)
+		tab._natural=math.ceil(TextService:GetTextSize(tab.Name,16,Enum.Font.Gotham,Vector2.new(4096,32)).X)+40
+        table.insert(self.Tabs,tab)
+        fitTabs()
+        task.defer(function() if not self._destroyed then fitTabs() end end)
 		if #self.Tabs == 1 then self:SelectTab(tab) end
 		return tab
 	end
@@ -2398,6 +2472,16 @@ local function makeWindow(props)
 			tween(other.Button, { BackgroundTransparency = active and 0.35 or 1 }, 0.16)
 		end
 		self.ActiveTab = tab
+        if self._tabStep or self._width>=TWO_COLUMN_WIDTH then
+            local horizontal=self._tabStep~=nil
+            local step=self._tabStep or (TOUCH and 40 or 36)
+            local origin=horizontal and sideList.CanvasPosition.X or sideList.CanvasPosition.Y
+            local extent=horizontal and sideList.AbsoluteSize.X or sideList.AbsoluteSize.Y
+            local index=tab.Order-1
+            if index*step<origin or index*step+step-4>origin+extent then
+                moveTabs(index,true)
+            end
+        end
 	end
 
     function win:ConfirmClose()
@@ -2508,6 +2592,7 @@ local function makeWindow(props)
 				break
 			end
 		end
+		if Lib.LastWindow == self then Lib.LastWindow = Lib.Windows[#Lib.Windows] end
 		if self.Gui then
 			self.Gui:Destroy()
 		end
@@ -2687,8 +2772,292 @@ local function makeWindow(props)
 	return win
 end
 
+local function mountHome(win)
+    local Suture, player = Lib, Players.LocalPlayer
+    local home = win:Tab("Home", "house")
+    win.Home=home
+    local card = home:Dashboard()
+    local function caption(parent,value,size,x,y,width,height,strong)
+        local t = Instance.new("TextLabel")
+        t.Text = value
+        t.Font = strong and Enum.Font.GothamBold or Enum.Font.Gotham
+        t.TextSize = size
+        t.TextColor3 = strong and Color3.fromRGB(245,247,250) or Color3.fromRGB(190,198,211)
+        t.Position = UDim2.fromOffset(x,y)
+        t.Size = UDim2.new(width.X.Scale,width.X.Offset,0,height)
+        t.BackgroundTransparency = 1
+        t.TextXAlignment = Enum.TextXAlignment.Left
+        t.TextTruncate = Enum.TextTruncate.AtEnd
+        t.ZIndex = 11
+        t.Parent = parent
+        return t
+    end
+    local function picture(parent,url,size)
+        local img = Instance.new("ImageLabel")
+        img.Image = url
+        img.Size = UDim2.fromOffset(size,size)
+        img.BackgroundTransparency = 1
+        img.ScaleType = Enum.ScaleType.Fit
+        img.ZIndex = 10
+        img.Parent = parent
+        return img
+    end
+    local hero = card("Player",142,122)
+    local wash = Instance.new("UIGradient",hero)
+    bindSurface(hero,"BackgroundColor3","Surface2")
+    wash.Color = ColorSequence.new(Color3.fromRGB(110,124,148),Color3.fromRGB(215,222,235))
+    caption(hero,"WELCOME BACK",13,20,13,UDim2.new(1,-122,0,0),22,false).Position = UDim2.new(0,20,0.3,-29.6)
+    caption(hero,player.DisplayName,32,18,36,UDim2.new(1,-124,0,0),42,true).Position = UDim2.new(0,18,0.4,-20.8)
+    caption(hero,"@"..player.Name,16,20,80,UDim2.new(1,-120,0,0),22,false).Position = UDim2.new(0,20,0.65,-12.3)
+    caption(hero, "Executor  "..Suture:GetRuntimeName(),14,20,108,UDim2.new(1,-120,0,0),22,false).Position = UDim2.new(0,20,0.8,-5.6)
+    local avatar = picture(hero,"rbxthumb://type=AvatarBust&id="..(player.UserId or 0).."&w=150&h=150",100)
+    avatar.AnchorPoint = Vector2.new(1,1)
+    avatar.Position = UDim2.new(1,-10,1,0)
+
+    local metrics = card("LivePerformance",234,200)
+    local function metric(title,x,y,w)
+        local width = UDim2.new(w,-12,0,0)
+        local key = caption(metrics,title,13,0,y,width,18,false)
+        local bottom = y == 174
+        key.Position = UDim2.new(x,16,bottom and 1 or 0,bottom and -60 or y)
+        local value = caption(metrics,"—",25,0,y+18,width,34,true)
+        value.Position = UDim2.new(x,16,bottom and 1 or 0,bottom and -42 or y+18)
+        return value
+    end
+    local fpsLabel = metric("FRAME RATE",0,10,0.5)
+    local pingLabel = metric("NETWORK PING",0.51,10,0.49)
+    pingLabel.TextColor3 = Color3.fromRGB(153,220,199)
+    local playersLabel = metric("PLAYERS",0,174,0.33)
+    local timeLabel = metric("SESSION",0.34,174,0.32)
+    local capacity = metric("CAPACITY",0.68,174,0.32)
+    capacity.Text = tostring(game.Players.MaxPlayers)
+    local good = Color3.fromRGB(114,224,176)
+    local fair = Color3.fromRGB(249,198,110)
+    local poor = Color3.fromRGB(252,129,138)
+    local function fpsColor(value)
+        if value >= 55 then return good end
+        if value >= 30 then return fair end
+        return poor
+    end
+    local graph = Instance.new("Frame")
+    graph.Name = "FrameHistory"
+    graph.BackgroundTransparency = 1
+    graph.Position = UDim2.new(0,48,0.5,-32)
+    graph.Size = UDim2.new(1,-68,0.5,-63)
+    graph.Parent = metrics
+    local ceilingLabel
+    for _,level in ipairs({0,0.5,1}) do
+        local rule = Instance.new("Frame")
+        rule.Size = UDim2.new(1,0,0,1)
+        rule.Position = UDim2.fromScale(0,level)
+        rule.BorderSizePixel = 0
+        rule.BackgroundColor3 = Color3.fromRGB(187,198,205)
+        rule.BackgroundTransparency = 0.82
+        rule.ZIndex = 10
+        rule.Parent = graph
+        if level ~= 0.5 then
+            local label = caption(graph,level == 0 and "60" or "0",12,-34,0,UDim2.fromOffset(30,0),16,false)
+            label.AnchorPoint = Vector2.new(0,0.5)
+            label.Position = UDim2.new(0,-34,level,0)
+            if level == 0 then ceilingLabel = label end
+        end
+    end
+    caption(graph,"30s ago",12,0,58,UDim2.fromScale(0.5,0),18,false).Position = UDim2.new(0,0,1,4)
+    local nowLabel = caption(graph,"Now",12,0,58,UDim2.fromScale(0.5,0),18,false)
+    nowLabel.Position = UDim2.new(0.5,0,1,4)
+    nowLabel.TextXAlignment = Enum.TextXAlignment.Right
+    local segments, samples = {}, {}
+    local function traceMark(name)
+        local mark = Instance.new("Frame")
+        mark.Name = name
+        mark.AnchorPoint = Vector2.new(0.5,0.5)
+        mark.BorderSizePixel = 0
+        mark.ZIndex = 12
+        mark.Visible = false
+        mark.Parent = graph
+        return mark
+    end
+    for i=1,30 do segments[i] = traceMark("Segment") end
+    local tip = traceMark("CurrentSample")
+    tip.Size = UDim2.fromOffset(7,7)
+    Instance.new("UICorner",tip).CornerRadius = UDim.new(1,0)
+    local function drawHistory()
+        local latest = samples[#samples]
+        if not latest then return end
+        local maximum = 60
+        for _,sample in ipairs(samples) do maximum = math.max(maximum,math.ceil(sample.fps/30)*30) end
+        ceilingLabel.Text = tostring(maximum)
+        local size = graph.AbsoluteSize
+        local previous
+        for i,sample in ipairs(samples) do
+            local point = Vector2.new(size.X*(1-(latest.time-sample.time)/30),size.Y*(1-sample.fps/maximum))
+            if previous then
+                local delta = point-previous
+                local line = segments[i-1]
+                line.BackgroundColor3 = fpsColor(sample.fps)
+                line.Position = UDim2.fromOffset((point.X+previous.X)/2,(point.Y+previous.Y)/2)
+                line.Size = UDim2.fromOffset(delta.Magnitude+0.5,2)
+                line.Rotation = math.deg(math.atan2(delta.Y,delta.X))
+                line.Visible = true
+            end
+            previous = point
+        end
+        for i=math.max(1,#samples),#segments do segments[i].Visible = false end
+        tip.Position = UDim2.fromOffset(previous.X,previous.Y)
+        tip.BackgroundColor3 = fpsColor(latest.fps)
+        tip.Visible = true
+    end
+    graph:GetPropertyChangedSignal("AbsoluteSize"):Connect(drawHistory)
+    local place, resizePlace = card("Experience",148,138)
+    local icon = picture(place,(game.GameId or 0) == 0 and Suture:GetIcon("gamepad") or "rbxthumb://type=GameIcon&id="..game.GameId.."&w=150&h=150",52)
+    icon.Position = UDim2.fromOffset(14,16)
+    Instance.new("UICorner",icon).CornerRadius = UDim.new(0,10)
+    local placeName = caption(place,win.GameName or "Local place",22,78,12,UDim2.new(1,-90,0,0),32,true)
+    local placeId = caption(place,game.PlaceId==0 and "Studio preview" or "Place ID  "..game.PlaceId,15,78,48,UDim2.new(1,-90,0,0),24,false)
+    local teleport = game:GetService("TeleportService")
+    local function notice(message) Suture:Notify({Title="Server",Text=message}) end
+    local idBox = Instance.new("TextBox")
+    idBox.Size = UDim2.new(1,-28,0,32)
+    idBox.Position = UDim2.fromOffset(14,148)
+    idBox.BackgroundTransparency = 0.6
+    idBox.BackgroundColor3 = Color3.fromRGB(30,33,40)
+    idBox.TextColor3 = Color3.fromRGB(230,232,237)
+    idBox.Font = Enum.Font.Gotham
+    idBox.TextSize = 14
+    idBox.TextEditable = false
+    idBox.ClearTextOnFocus = false
+    idBox.Text = game.JobId
+    idBox.Visible = false
+    idBox.ZIndex = 12
+    idBox.Parent = place
+    Instance.new("UICorner",idBox).CornerRadius = UDim.new(0,8)
+    local function showId()
+        if game.JobId == "" then notice("No server ID in this session.") return end
+        if type(setclipboard) == "function" and pcall(setclipboard,game.JobId) then notice("Server ID copied.") return end
+        idBox.Visible = true
+        idBox:CaptureFocus()
+        idBox.CursorPosition = #idBox.Text+1
+        idBox.SelectionStart = 1
+    end
+    local busy = false
+    local function travel(action)
+        if game:GetService("RunService"):IsStudio() then notice("Open the published experience to switch servers.") return end
+        if busy then return end
+        busy = true
+        local ok,result = pcall(function()
+            local target = game.JobId
+            if action ~= "Rejoin" then
+                local directory = game.ReplicatedStorage:FindFirstChild("SutureServerDirectory")
+                local candidates
+                if directory then
+                    candidates = directory:InvokeServer()
+                else
+                    local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(game.PlaceId)
+                    local fetched,body = pcall(function() return game:HttpGet(url) end)
+                    if not fetched then return "Server directory unavailable." end
+                    candidates = game:GetService("HttpService"):JSONDecode(body).data
+                end
+                local options = {}
+                for _,server in ipairs(candidates or {}) do
+                    if server.id ~= game.JobId and server.playing < server.maxPlayers then table.insert(options,server) end
+                end
+                if #options == 0 then return "No other public server available." end
+                table.sort(options,function(a,b) return a.playing < b.playing end)
+                target = options[action == "Lowest" and 1 or math.random(#options)].id
+            end
+            teleport:TeleportToPlaceInstance(game.PlaceId,target,player)
+        end)
+        if not ok or result then
+            busy = false
+            notice(ok and result or "Unable to join the server.")
+        else
+            task.delay(8,function() busy=false end)
+        end
+    end
+    local failure = teleport.TeleportInitFailed and teleport.TeleportInitFailed:Connect(function(who)
+        if who == player and busy then busy=false notice("Teleport failed. Try another server.") end
+    end)
+    win.Gui.Destroying:Connect(function() if failure then failure:Disconnect() end end)
+    local buttons = {}
+    for i,action in ipairs({"Rejoin","Hop","Lowest","Job ID"}) do
+        local button = Instance.new("TextButton")
+        button.Name = action
+        bindSurface(button,"BackgroundColor3","Surface3")
+        button.AutoButtonColor=false
+        hoverMotion(button,button,{BackgroundTransparency=0.19},{BackgroundTransparency=0.48})
+        button.BackgroundTransparency = 0.48
+        button.Size = UDim2.new(0.25,-8,0,56)
+        buttons[i]=button
+        button.Text = ""
+        button.ZIndex = 11
+        button.Parent = place
+        Instance.new("UICorner",button).CornerRadius = UDim.new(0,9)
+        local glyph = picture(button,Suture:GetIcon(({"refresh-cw","plane","users","copy"})[i]),17)
+        glyph.AnchorPoint = Vector2.new(0.5,0)
+        glyph.Position = UDim2.new(0.5,0,0,7)
+        glyph.ZIndex = 12
+        local label = caption(button,action,14,0,27,UDim2.fromScale(1,0),22,false)
+        label.TextXAlignment = Enum.TextXAlignment.Center
+        label.ZIndex = 12
+        button.Activated:Connect(function()
+            if action == "Job ID" then showId() else travel(action) end
+        end)
+    end
+    local function arrangeServer()
+        local area=place.Parent.AbsoluteWindowSize
+        if not area.X then area=place.Parent.AbsoluteSize end
+        local wide=area.X>=642 and area.Y<480 and not idBox.Visible
+        if wide then resizePlace(84) elseif idBox.Visible then resizePlace(190) else resizePlace(148,138) end
+        placeName.Size=UDim2.new(wide and 0.5 or 1,-90,0,32)
+        placeId.Size=UDim2.new(wide and 0.5 or 1,-90,0,24)
+        for i,button in ipairs(buttons) do
+            button.Size=UDim2.new(wide and 0.125 or 0.25,-8,0,56)
+            button.Position=wide and UDim2.new(0.5+(i-1)/8,0,0,14)
+                or UDim2.new((i-1)/4,4,1,idBox.Visible and -106 or -64)
+        end
+    end
+    place.Parent:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(arrangeServer)
+    idBox:GetPropertyChangedSignal("Visible"):Connect(arrangeServer)
+    arrangeServer()
+    win.PerformanceLabel = timeLabel
+    local frames, elapsed, started = 0,0,os.clock()
+    win:SetPillPreview(player.DisplayName,"Measuring performance...",win.GameName or "Home")
+    local heartbeat = game:GetService("RunService").RenderStepped:Connect(function(dt)
+        frames,elapsed = frames+1,elapsed+dt
+        if elapsed < 1 then return end
+        local fps = math.floor(frames/elapsed+0.5)
+        frames,elapsed = 0,0
+        fpsLabel.Text = fps.." FPS"
+        local ok,ping = pcall(player.GetNetworkPing,player)
+        pingLabel.Text = ok and math.floor(ping*1000+0.5).." ms" or "—"
+        playersLabel.Text = tostring(#game.Players:GetPlayers())
+        local seconds = math.floor(os.clock()-started)
+        timeLabel.Text = string.format("%d:%02d",math.floor(seconds/60),seconds%60)
+        placeName.Text = win.GameName or "Local place"
+        fpsLabel.TextColor3 = fpsColor(fps)
+        win.PerformanceText = fpsLabel.Text.."   /   "..pingLabel.Text.."   /   "..timeLabel.Text
+        win:SetPillPreview(player.DisplayName, win.PerformanceText,
+            playersLabel.Text.."/"..capacity.Text.." players    |    "..(win.ActiveTab and win.ActiveTab.Name or "Home"))
+        if ok then
+            local ms = ping*1000
+            pingLabel.TextColor3 = ms < 90 and good or ms < 180 and fair or poor
+        else
+            pingLabel.TextColor3 = Color3.fromRGB(190,198,211)
+        end
+        local now = os.clock()
+        while samples[1] and (now-samples[1].time > 30 or #samples >= 31) do table.remove(samples,1) end
+        table.insert(samples,{time=now,fps=fps})
+        drawHistory()
+        tip.BackgroundTransparency = 0.55
+        game:GetService("TweenService"):Create(tip,TweenInfo.new(0.32),{BackgroundTransparency=0}):Play()
+    end)
+    win.Gui.Destroying:Connect(function() heartbeat:Disconnect() end)
+end
+
 function Lib:CreateWindow(props)
-	return makeWindow(props)
+    local win=makeWindow(props)
+    mountHome(win)
+    return win
 end
 
 Lib.Window = Lib.CreateWindow
@@ -2872,7 +3241,7 @@ function TabProto:Dashboard()
     local cards={}
     local function layout()
         local count=#cards
-        local available=math.floor(feed.AbsoluteWindowSize.Y)
+        local available=math.floor(feed.AbsoluteWindowSize.Y or feed.AbsoluteSize.Y)
         local minimum,extra=4+math.max(0,count-1)*8,math.max(0,count-1)*4
         for _,c in ipairs(cards) do
             minimum=minimum+c.min
@@ -2893,7 +3262,7 @@ function TabProto:Dashboard()
     end
     feed:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(layout)
     self._card=function(name,height,minimum)
-        local panel=make("Frame",{Parent=feed,Name=name,BackgroundColor3=Lib.Theme.Surface,
+        local panel=make("Frame",{Parent=feed,Name=name,BackgroundColor3="Surface",
             BackgroundTransparency=0.35,BorderSizePixel=0,ZIndex=9})
         corner(panel,14)
         local c={panel=panel,height=height,min=math.min(minimum or height,height)}

@@ -1,9 +1,4 @@
---[[
-	Suture  ·  loader
-	Pega esto en tu executor. Carga la libreria desde GitHub y abre una ventana.
-	Cambia GameName por el nombre del juego para el que es tu script.
-]]
-
+-- Download Suture and open its default Home window.
 local MIRRORS = {
 	"https://raw.githubusercontent.com/0wmz/suture/main/Suture.lua",
 	"https://cdn.jsdelivr.net/gh/0wmz/suture@main/Suture.lua",
@@ -30,31 +25,5 @@ if typeof(Suture) ~= "table" then
 	error("[Suture] the library did not return a table")
 end
 
-local win = Suture:CreateWindow({
-	Title    = "Suture",
-	Subtitle = "v" .. Suture.Version,
-	GameName = "Your game",        -- placa del footer
-	ConfigName = "default",       -- opcional: guarda/carga ajustes
-	Autosave = false,
-})
-
-local tab = win:Tab("Main", "◈")
-local sec = tab:Section("General")
-
-sec:Button({
-	Name = "Test notification",
-	Callback = function()
-		Suture:Notify({ Title = "Suture", Text = "UI loaded", Type = "success", Duration = 4 })
-	end,
-})
-
-sec:Toggle({
-	Name = "Example",
-	Flag = "demo",
-	Default = true,
-	Callback = function(state)
-		print("example:", state)
-	end,
-})
-
+Suture:CreateWindow()
 return Suture

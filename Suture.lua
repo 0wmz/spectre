@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Suture"
-Lib.Version = "1.22.2"
+Lib.Version = "1.22.3"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -535,7 +535,7 @@ function Lib:StyleScroll(frame)
                 return
             end
             if input.UserInputType~=Enum.UserInputType.MouseWheel or frame.ScrollingEnabled or not thumb.Visible then return end
-            local pos = UserInputService:GetMouseLocation()-GuiService:GetGuiInset()
+            local pos = Vector2.new(input.Position.X, input.Position.Y)
             local node = frame
             while node and node:IsA("GuiObject") do
                 if not node.Visible then return end
@@ -596,6 +596,11 @@ function Lib:StyleScroll(frame)
         thumb:Destroy()
     end)
     layout()
+end
+
+local function hoverMotion(hit, target, over, away)
+    hit.MouseEnter:Connect(function() tween(target, over, 0.21) end)
+    hit.MouseLeave:Connect(function() tween(target, away, 0.26) end)
 end
 
 local function fieldMotion(field)
@@ -1086,11 +1091,27 @@ local function makeWindow(props)
     -- Capture wheel input over the window, even at the ends of a list.
     body.Active = true
     if RunService.BindToRenderStep and UserInputService.MouseEnabled then
+        -- Let Roblox mark wheel events as processed even over empty areas.
+        -- Keep this behind the controls, outside their scrolling hierarchy.
+        local guard = make("ScrollingFrame", {
+            Parent=root, Name="WheelGuard", Active=true, Selectable=false,
+            BackgroundTransparency=1, BorderSizePixel=0, ZIndex=0,
+            Size=UDim2.fromScale(1,1), CanvasSize=UDim2.new(1,0,1,4096),
+            ScrollingDirection=Enum.ScrollingDirection.Y, ScrollBarThickness=0,
+        })
+        -- A scrolling frame at either limit can pass the next tick to the camera.
+        local middle = Vector2.new(0,2048)
+        local function recenter()
+            if guard.CanvasPosition ~= middle then guard.CanvasPosition = middle end
+        end
+        guard:GetPropertyChangedSignal("CanvasPosition"):Connect(recenter)
+        guard:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(recenter)
+        recenter()
         local actions = game:GetService("ContextActionService")
         local action = "SutureWheel_" .. HttpService:GenerateGUID(false)
-        actions:BindActionAtPriority(action, function()
+        actions:BindActionAtPriority(action, function(_, _, input)
             if win.Open and win.Gui.Enabled and root.Visible and body.Visible then
-                local point = UserInputService:GetMouseLocation() - GuiService:GetGuiInset() - body.AbsolutePosition
+                local point = Vector2.new(input.Position.X, input.Position.Y) - body.AbsolutePosition
                 if point.X >= 0 and point.Y >= 0 and point.X < body.AbsoluteSize.X and point.Y < body.AbsoluteSize.Y then
                     return Enum.ContextActionResult.Sink
                 end
@@ -1245,10 +1266,12 @@ local function makeWindow(props)
 		Size = UDim2.fromOffset(TOUCH and 130 or 168, TOUCH and 28 or 24),
 		ZIndex = 6,
 	})
-	corner(searchBox, 7)
+	corner(searchBox, 10)
+    searchBox.BackgroundTransparency = 0.38
+    hoverMotion(searchBox, searchBox, {BackgroundTransparency=0.12}, {BackgroundTransparency=0.38})
 	local searchStroke = stroke(searchBox, Lib.Theme.Stroke, 1, 0.4)
 
-	local searchGlyph = iconImage(searchBox, "search", 12, Lib.Theme.Dim, {
+	local searchGlyph = iconImage(searchBox, "search", 16, Lib.Theme.Dim, {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
 		ZIndex = 7,
@@ -1274,8 +1297,8 @@ local function makeWindow(props)
 		PlaceholderText = "Search controls",
 		PlaceholderColor3 = Lib.Theme.Dim,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Position = UDim2.fromOffset(26, 0),
-		Size = UDim2.new(1, -34, 1, 0),
+		Position = UDim2.fromOffset(31, 0),
+		Size = UDim2.new(1, -39, 1, 0),
 		Text = "",
 		ClearTextOnFocus = false,
 		ZIndex = 7,
@@ -2038,15 +2061,19 @@ local function makeWindow(props)
 	end
 
 	-- flags ----------------------------------------------------------------
-	local results = make("Frame", {
+	local results = make("CanvasGroup", {
+		GroupTransparency = 1,
 		Parent = body, Name = "SearchResults", BackgroundColor3 = "Surface2", BackgroundTransparency = 0.26,
 		BorderSizePixel = 0, Visible = false, ClipsDescendants = true, ZIndex = 30,
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, TOUCH and -82 or -70, 0, 42),
 	})
-	corner(results, 8)
+	corner(results, 11)
+    local revision = 0
+    local function resultPosition(y)
+        return UDim2.new(1, TOUCH and -82 or -70, 0, y)
+    end
 	local suggestions, selected = {}, 1
 	local function dismissSearch()
-		results.Visible = false
 		searchInput.Text = ""
 	end
 	local function choose(index)
@@ -2066,22 +2093,28 @@ local function makeWindow(props)
 	local function highlight(index)
 		selected = index
 		for i, suggestion in ipairs(suggestions) do
-			suggestion.button.BackgroundTransparency = i == selected and 0.43 or 1
+			tween(suggestion.button, {BackgroundTransparency = i == selected and 0.36 or 1}, 0.19)
 		end
 	end
 	function win:_filter(query)
-		for _, child in ipairs(results:GetChildren()) do
-			if child:IsA("GuiObject") then child:Destroy() end
-		end
-		suggestions = {}
-		query = tostring(query or ""):lower():match("^%s*(.-)%s*$")
-		results.Visible = (utf8.len(query) or 0) >= 2
-		if not results.Visible then return end
+        revision = revision + 1
+        local current = revision
+        query = tostring(query or ""):lower():match("^%s*(.-)%s*$")
+        if (utf8.len(query) or 0) < 2 then
+            suggestions = {}
+            if results.Visible then
+                tween(results, {GroupTransparency=1, Position=resultPosition(39)}, 0.18)
+                task.delay(0.19, function()
+                    if current == revision and results.Parent then results.Visible = false end
+                end)
+            end
+            return
+        end
 		local matches = {}
 		for order, entry in ipairs(self.Controls) do
 			local title = entry.Title:lower()
 			local position = title:find(query, 1, true)
-			if position then
+			if position and entry.Frame.Parent then
 				table.insert(matches, { entry = entry, order = order, rank = title == query and 0 or position })
 			end
 		end
@@ -2091,22 +2124,59 @@ local function makeWindow(props)
 		end)
 		local height = TOUCH and 44 or 36
 		local count = math.min(#matches, 4, math.max(1, math.floor((win._height - 60) / height)))
-		results.Size = UDim2.new(0, math.min(370, math.max(1, win._width - 90)), 0, math.max(count, 1) * height + 8)
+        local size = UDim2.fromOffset(math.min(370, math.max(1, win._width - 90)), math.max(count, 1)*height + 8)
+        local opening = not results.Visible
+        if opening then
+            results.Position = resultPosition(38)
+            results.Size = size
+            results.Visible = true
+        end
+        tween(results, {Position=resultPosition(TOUCH and 47 or 45), GroupTransparency=0, Size=size}, 0.24, Enum.EasingStyle.Cubic)
+        local same = not opening and count > 0 and #suggestions == count
+        for i=1,count do
+            if not suggestions[i] or suggestions[i].entry ~= matches[i].entry then same = false break end
+        end
+        if same then return end
+        for _, child in ipairs(results:GetChildren()) do
+            if child:IsA("GuiObject") then child:Destroy() end
+        end
+        suggestions = {}
 		if count == 0 then
-			textLabel(results, { Text = "No matches", Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1,-24,1,0), ZIndex = 31 })
+			local empty = textLabel(results, { TextTransparency=1, Text = "No matches", Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1,-24,1,0), ZIndex = 31 })
+		tween(empty,{TextTransparency=0},0.22)
 		end
 		for index = 1, count do
 			local entry = matches[index].entry
 			local row = textButton(results, { Name = "Suggestion", Text = "", Position = UDim2.fromOffset(4, 4 + (index-1)*height),
 				Size = UDim2.new(1,-8,0,height), BackgroundColor3 = Lib.Theme.Surface3, ZIndex = 31 })
-			corner(row, 5)
-			iconImage(row, entry.Tab.Icon or "list", 18, Lib.Theme.Accent, { AnchorPoint = Vector2.new(0,0.5), Position = UDim2.new(0,9,0.5,0), ZIndex = 32 })
+			corner(row, 8)
+            local resting = row.Position
+            row.Position = UDim2.fromOffset(4, 10 + (index-1)*height)
+            tween(row, {Position=resting}, 0.22 + index*0.035, Enum.EasingStyle.Cubic)
+            iconImage(row, entry.Tab.Icon or "list", 18, Lib.Theme.Accent, { AnchorPoint = Vector2.new(0,0.5), Position = UDim2.new(0,9,0.5,0), ZIndex = 32 })
 			textLabel(row, { Text = entry.Title, Position = UDim2.fromOffset(30,0), Size = UDim2.new(0.62,-34,1,0),
 				TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 32 })
 			textLabel(row, { Text = entry.Tab.Name, Position = UDim2.fromScale(0.62,0), Size = UDim2.new(0.38,-8,1,0),
 				TextSize = 15, TextColor3 = Lib.Theme.SubText, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 32 })
-			suggestions[index] = { entry = entry, button = row }
-			row.MouseEnter:Connect(function() highlight(index) end)
+			for _,part in ipairs(row:GetChildren()) do
+                if part:IsA("TextLabel") then
+                    part.TextTransparency=0.8
+                    tween(part,{TextTransparency=0},0.18+index*0.035)
+                elseif part:IsA("ImageLabel") then
+                    part.ImageTransparency=0.8
+                    tween(part,{ImageTransparency=0},0.18+index*0.035)
+                end
+            end
+            suggestions[index] = { entry = entry, button = row }
+			row.MouseEnter:Connect(function()
+                if suggestions[index] and suggestions[index].button==row then
+                    highlight(index)
+                    tween(row,{BackgroundTransparency=0.12},0.18)
+                end
+            end)
+            row.MouseLeave:Connect(function()
+                tween(row,{BackgroundTransparency=selected==index and 0.36 or 1},0.22)
+            end)
 			row.Activated:Connect(function() choose(index) end)
 		end
 		highlight(1)
@@ -3041,7 +3111,8 @@ function SectionProto:Slider(opts)
 		Size = UDim2.fromOffset(10, 10),
 		ZIndex = 11,
 	})
-	corner(knob, 5)
+	corner(knob, 8)
+	hoverMotion(hit, knob, {Size=UDim2.fromOffset(14,14)}, {Size=UDim2.fromOffset(10,10)})
 	stroke(knob, Lib.Theme.Background, 1, 0.4)
 
 	local function render()
@@ -3163,6 +3234,12 @@ function SectionProto:Input(opts)
 	end
 
 	fieldMotion(input)
+    input.MouseEnter:Connect(function()
+        if not input:IsFocused() then tween(input,{BackgroundTransparency=0.36},0.21) end
+    end)
+    input.MouseLeave:Connect(function()
+        if not input:IsFocused() then tween(input,{BackgroundTransparency=0.57},0.26) end
+    end)
     input.Focused:Connect(function()
         tween(input,{BackgroundTransparency=0.18,PlaceholderColor3=Lib.Theme.Dim},0.23)
     end)
@@ -3674,6 +3751,7 @@ function SectionProto:Keybind(opts)
 		ZIndex = 8,
 	})
 	corner(keyButton, 5)
+	hoverMotion(keyButton, keyButton, {BackgroundTransparency=0.22}, {BackgroundTransparency=0.50})
 	local keyStroke = stroke(keyButton, Lib.Theme.Stroke, 1, 0.25)
 
 	local keyLabel = textLabel(keyButton, {
@@ -3972,7 +4050,8 @@ function SectionProto:Colorpicker(opts)
 		Size = UDim2.fromOffset(44, 18),
 		ZIndex = 9,
 	})
-	corner(swatch, 4)
+	corner(swatch, 5)
+	hoverMotion(header, swatch, {Size=UDim2.fromOffset(47,21)}, {Size=UDim2.fromOffset(44,18)})
 	local swatchStroke = stroke(swatch, Lib.Theme.Stroke, 1, 0.1)
 
 	local panel = make("Frame", {

@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Suture"
-Lib.Version = "1.23.1"
+Lib.Version = "1.23.2"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -948,7 +948,7 @@ end
 local TWO_COLUMN_WIDTH = 858
 
 -- Project a camera-local glass pane onto the window. No game parts are modified.
-local function windowBlur(body)
+local function windowBlur(body, win)
     if not RunService.BindToRenderStep then return function() end end
     local pane, focus, owner
     local function clear()
@@ -995,8 +995,9 @@ local function windowBlur(body)
             local direction = camera.CFrame:VectorToObjectSpace(ray.Direction)
             return direction*(-depth/direction.Z)
         end
-        local start = point(body.AbsolutePosition)
-        local finish = point(body.AbsolutePosition+body.AbsoluteSize)
+        local bounds = win._restoreSurface or body
+        local start = point(bounds.AbsolutePosition)
+        local finish = point(bounds.AbsolutePosition+bounds.AbsoluteSize)
         local size = Vector3.new(math.max(0.001,finish.X-start.X),math.max(0.001,start.Y-finish.Y),0.001)
         if pane.Size ~= size then pane.Size=size end
         pane.CFrame = camera.CFrame*CFrame.new((start+finish)/2)
@@ -1135,7 +1136,7 @@ local function makeWindow(props)
     local stopWindowBlur
     local function updateBlur()
         if blurEnabled and win.Open and not win.Collapsed and not win._destroyed then
-            if not stopWindowBlur then stopWindowBlur = windowBlur(body) end
+            if not stopWindowBlur then stopWindowBlur = windowBlur(body, win) end
         elseif stopWindowBlur then
             stopWindowBlur()
             stopWindowBlur = nil
@@ -1913,6 +1914,7 @@ local function makeWindow(props)
 	end))
 
 	function win:Collapse(state)
+        self:_finishRestore()
 		if state == nil then state = not self.Collapsed end
 		local top = rootCenter() - Vector2.new(0, (self.Collapsed and 46 or self._height) / 2)
 		self.Collapsed = state
@@ -2059,23 +2061,86 @@ local function makeWindow(props)
 		end
 	end
 
-	function win:_animateOpen()
-		if self._destroyed then
-			return
-		end
-		self.Open = true
-		updateBlur()
-		self.Root.Visible = true
-		setOpenButtonVisible(false)
-		tween(self.Body, { GroupTransparency = 0 }, 0.24, Enum.EasingStyle.Quad)
-		tween(self.Shadow, { ImageTransparency = 0.76 }, 0.3)
-		tween(self.BodyStroke, { Transparency = 0.1 }, 0.3)
-	end
+    -- Morph the shell only. Keep the layout and glyphs at their final pixel size.
+    function win:_finishRestore()
+        local surface = self._restoreSurface
+        if not surface then return end
+        self._restoreSurface = nil
+        self._restoreTween:Cancel()
+        self._restoreTween = nil
+        surface:Destroy()
+        body.GroupTransparency = 0
+        shadow.ImageTransparency = 0.76
+        glow.ImageTransparency = 0.8
+    end
+
+    function win:_animateOpen()
+        if self._destroyed then return end
+        self.Open = true
+        local morph = openButton.Visible and not self.Collapsed and RunService.BindToRenderStep
+        root.Visible = true
+        if morph then
+            local origin = openButton.AbsolutePosition - root.AbsolutePosition
+            local size = openButton.AbsoluteSize
+            local surface = make("Frame", {
+                Parent=root, Name="RestoreSurface", Active=true, BorderSizePixel=0,
+                ZIndex=25, BackgroundColor3=Lib.Theme.Surface2,
+                Position=UDim2.fromOffset(origin.X,origin.Y), Size=UDim2.fromOffset(size.X,size.Y),
+            })
+            local radius = corner(surface,22)
+            local edge = stroke(surface,Lib.Theme.StrokeHover,1,0.32)
+            -- Carry the pill's mark and title into the header without scaling its text.
+            local badge = make("CanvasGroup", {
+                Parent=surface, BackgroundTransparency=1, ZIndex=26,
+                Size=UDim2.fromOffset(capsuleTextWidth+28,24),
+            })
+            local brand = brandGroup:Clone()
+            brand.AnchorPoint = Vector2.new(0,0)
+            brand.Position = UDim2.fromOffset(0,0)
+            brand.Parent = badge
+            local start = brandGroup.AbsolutePosition - openButton.AbsolutePosition
+            local clock = make("NumberValue",{Parent=surface,Value=0})
+            self._restoreSurface = surface
+            local function draw(t)
+                if self._restoreSurface ~= surface then return end
+                -- Damped travel with a soft landing and no overshoot at screen edges.
+                local u = 7*t
+                local p = (1-(1+u)*math.exp(-u))/(1-8*math.exp(-7))
+                local remaining = 1-p
+                surface.Position = UDim2.fromOffset(origin.X*remaining,origin.Y*remaining)
+                surface.Size = UDim2.new(p,size.X*remaining,p,size.Y*remaining)
+                radius.CornerRadius = UDim.new(0,10+12*remaining)
+                badge.Position = UDim2.fromOffset(start.X*remaining+14*p,start.Y*remaining+11*p)
+                badge.GroupTransparency = math.clamp((t-0.12)/0.42,0,1)
+                local fade = math.clamp((t-0.14)/0.86,0,1)
+                fade = fade*fade*(3-2*fade)
+                surface.Active = t < 0.68
+                surface.BackgroundTransparency = 0.12+0.88*fade
+                edge.Transparency = 0.32+0.68*fade
+                body.GroupTransparency = 1-fade
+                shadow.ImageTransparency = 1-0.24*fade
+                glow.ImageTransparency = 1-0.2*fade
+            end
+            draw(0)
+            clock.Changed:Connect(draw)
+            self._restoreTween = tween(clock,{Value=1},0.62,Enum.EasingStyle.Linear)
+            self._restoreTween.Completed:Once(function()
+                if self._restoreSurface == surface then self:_finishRestore() end
+            end)
+        else
+            -- A shortcut can reverse a minimize before the pill is visible.
+            tween(body,{GroupTransparency=0},0.36,Enum.EasingStyle.Quad)
+            tween(shadow,{ImageTransparency=0.76},0.36)
+        end
+        setOpenButtonVisible(false)
+        updateBlur()
+    end
 
 	function win:_animateClose()
 		if self._destroyed then
 			return
 		end
+		self:_finishRestore()
 		self.Open = false
 		updateBlur()
 		tween(self.Body, { GroupTransparency = 1 }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -2482,6 +2547,7 @@ local function makeWindow(props)
 
     function win:ConfirmClose()
         if self._confirming or self._destroyed or self._closing or not self.Open then return end
+        self:_finishRestore()
         self._confirming = true
         self.Gui:SetAttribute("ConfirmingClose", true)
         body.Interactable = false
@@ -2569,6 +2635,7 @@ local function makeWindow(props)
 			return
 		end
 		if self._autosave and self._dirty then self:SaveConfig("Autosave") end
+		self:_finishRestore()
 		self._destroyed = true
 		if stopWindowBlur then stopWindowBlur() end
 

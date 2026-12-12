@@ -36,7 +36,7 @@ local TOUCH = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 local Lib = {}
 Lib.Name    = "Suture"
-Lib.Version = "1.23.0"
+Lib.Version = "1.23.1"
 Lib.Flags   = {}
 Lib.Windows = {}
 Lib.Touch   = TOUCH
@@ -1159,7 +1159,6 @@ local function makeWindow(props)
 
 	local scale = make("UIScale", { Parent = root, Scale = 1 })
 	win.Scale = scale
-	win._fitScale = scale.Scale
 
 	-- topbar ---------------------------------------------------------------
 	local topbar = make("Frame", {
@@ -2068,9 +2067,7 @@ local function makeWindow(props)
 		updateBlur()
 		self.Root.Visible = true
 		setOpenButtonVisible(false)
-		if self.Body.GroupTransparency > 0.98 then self.Scale.Scale = self._fitScale * 0.96 end
 		tween(self.Body, { GroupTransparency = 0 }, 0.24, Enum.EasingStyle.Quad)
-		tween(self.Scale, { Scale = self._fitScale }, 0.38, Enum.EasingStyle.Quint)
 		tween(self.Shadow, { ImageTransparency = 0.76 }, 0.3)
 		tween(self.BodyStroke, { Transparency = 0.1 }, 0.3)
 	end
@@ -2082,7 +2079,6 @@ local function makeWindow(props)
 		self.Open = false
 		updateBlur()
 		tween(self.Body, { GroupTransparency = 1 }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		tween(self.Scale, { Scale = self._fitScale * 0.96 }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tween(self.Shadow, { ImageTransparency = 1 }, 0.18)
 		task.delay(0.26, function()
 			if self._destroyed or self.Open then
@@ -2511,7 +2507,6 @@ local function makeWindow(props)
         local light=accent.R*0.299+accent.G*0.587+accent.B*0.114>0.55
         stroke(dialog,Lib.Theme.Stroke:Lerp(accent,0.15),1,0.36)
         iconImage(dialog,"log-out",20,accent,{Position=UDim2.fromOffset(20,21),ZIndex=102})
-        local zoom=make("UIScale",{Parent=dialog,Scale=0.94})
         textLabel(dialog,{Text="Close window?",Font=Enum.Font.GothamBold,TextSize=20,
             Position=UDim2.fromOffset(50,17),Size=UDim2.new(1,-68,0,28),ZIndex=102})
         textLabel(dialog,{Text="You will need to run the script again to reopen it.",
@@ -2523,7 +2518,6 @@ local function makeWindow(props)
             leaving=true
             if not confirmed then tween(body,{GroupTransparency=0},0.23) end
             tween(veil,{GroupTransparency=1},0.2)
-            tween(zoom,{Scale=0.96},0.21)
             tween(dialog,{Position=UDim2.new(0.5,0,0.5,9)},0.21)
             task.delay(0.21,function()
                 if win._destroyed then return end
@@ -2552,7 +2546,6 @@ local function makeWindow(props)
         end)
         tween(body,{GroupTransparency=0.65},0.28)
         tween(veil,{GroupTransparency=0},0.26)
-        tween(zoom,{Scale=1},0.32,Enum.EasingStyle.Quint)
         tween(dialog,{Position=UDim2.fromScale(0.5,0.5)},0.32,Enum.EasingStyle.Quint)
     end
 
